@@ -46,5 +46,28 @@
 | `spasinnia-seasonal-posters` | Розклад «Події тижня» й сезонні фони | `weekly_events` |
 | `spasinnia-illustrated-invitations` | Святкові обкладинки та привітання | `harvest`, `christmas`, `floral_greeting` |
 | `spasinnia-worship-posters` | Богослужіння, біблійні свята, хрещення | `biblical_feast`, `baptism`, `independence` |
-| `spasinnia-community-outings` | Виїзди, ретрити, волонтерство | `outing`, `retreat`, `volunteer` |
+| `spasinnia-community-outings` | Виїзди, ретрити, волонтерство | `outing`, `retreat`, `volunteer`, `fundraiser` |
 | `spasinnia-youtube-thumbnails` | Прев’ю й анонси трансляцій | `youtube` |
+
+## Цільові збори коштів
+
+Використовуй `fundraiser`, а не `volunteer`, для збору з визначеною потребою. Дата не потрібна. Приклад `examples/fundraiser.json`:
+
+```json
+{
+  "preset": "fundraiser",
+  "format": "instagram_post",
+  "texts": {
+    "title": "Збір на генератор",
+    "recipient": "Для центру допомоги",
+    "description": "Резервне живлення",
+    "fundraising_goal": "80 000 грн"
+  }
+}
+```
+
+`goal_label` додається автоматично лише за наявності суми. Без суми цей блок пропускається. Макет `fundraiser_panel` адаптує висоту фото до фактично виміряних текстів; звичайний `photo_panel` не змінюється. У `layout_metrics` звіту є частка фото, заповнення текстової панелі, межі тексту та розмір шрифту суми. Це евристики для рев’ю, а не заміна візуальної перевірки.
+
+`qr_code` — шлях до наданого квадратного PNG QR з повною білою тихою зоною, не скриншота всієї банківської сторінки. За замовчуванням QR додається лише в 16:9; `show_qr: false` вимикає його в усіх форматах, `show_qr: true` явно дозволяє в обраному форматі. Скрипт не створює і не декодує QR, тому `qr_scan_verified` залишається `false` до окремої ручної перевірки. Для Instagram посилання подай у профілі або описі, а не на постері.
+
+Регресійні тести: `python -m unittest discover -s tests -v`.

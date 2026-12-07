@@ -1,0 +1,12 @@
+{
+  "preset": "fundraiser",
+  "format": "instagram_post",
+  "visual_style": "cinematic",
+  "prompt_scene": "a portable power generator on a clean workshop floor, natural side light, fully visible",
+  "texts": {
+    "title": "Збір на генератор",
+    "recipient": "Для центру допомоги",
+    "description": "Резервне живлення",
+    "fundraising_goal": "80 000 грн"
+  }
+}

@@ -6,7 +6,7 @@
 
 | Файл | Для чого |
 |---|---|
-| `spasinnia-config.json` | **Єдине джерело правил** (~68 KB тексту замість 2,3 MB): маршрутизація подій, палітра hex, шрифти, логотип, хвилі, 17 пресетів, макети, промпт-шаблони, QA |
+| `spasinnia-config.json` | **Єдине джерело правил** (~68 KB тексту замість 2,3 MB): маршрутизація подій, палітра hex, шрифти, логотип, хвилі, 18 пресетів, макети, промпт-шаблони, QA |
 | `INSTRUCTIONS.md` | Текст, який вставляєш в «Instructions» GPT або Gem |
 | `tools/compose.py` | Скрипт для ChatGPT: точно накладає текст шрифтами пакета, хвилі, рамку й логотип |
 | `spasinnia-all.zip` | **Увесь пакет одним файлом** (конфіг, інструкції, скрипт, усі асети) — для звичайного чату ChatGPT |
@@ -101,3 +101,7 @@ python tools/compose.py --prompt spec.json
 ```bash
 cd ~/Documents/spasinnia-brand && rm -f spasinnia-assets.zip spasinnia-all.zip && zip -rq spasinnia-assets.zip assets -x '*.DS_Store' && zip -rq spasinnia-all.zip spasinnia-config.json INSTRUCTIONS.md README.md PROMPTS.md API.md tools/compose.py assets -x '*.DS_Store'
 ```
+
+## Цільові збори коштів
+
+Окремий пресет `fundraiser` підтримує адаптивну фотопанель, незалежні слоти отримувача, потреби та суми, а також QR із наданого файлу (за замовчуванням тільки 16:9). Див. [API.md](API.md#цільові-збори-коштів), [приклад](examples/fundraiser.json) та регресійні тести `python -m unittest discover -s tests -v`.

@@ -116,6 +116,43 @@ class Poster:
         self.texts = {k: v for k, v in (spec.get('texts') or {}).items() if v}
         self.season = spec.get('season') or self._season_now()
         self.size_scale = 1.0
+        self._fundraiser_layout = None
+        self._qr_path = None
+        self.metrics = {}
+        if self.p['layout'] == 'fundraiser_panel':
+            if not self.texts.get('fundraising_goal'):
+                self.texts.pop('goal_label', None)
+            else:
+                self.texts.setdefault('goal_label', 'Ціль збору')
+            show = spec.get('show_qr')
+            if show is not None and not isinstance(show, bool):
+                raise ValueError('show_qr має бути true, false або null')
+            if show is None:
+                show = self.fmt in self.p['qr']['default_formats'] and bool(spec.get('qr_code'))
+            if show:
+                self._qr_path = find(spec.get('qr_code'))
+                if not self._qr_path:
+                    self.warnings.append('QR запитано, але файл не знайдено')
+                else:
+                    # Require a complete square QR raster, including its quiet zone.
+                    try:
+                        with Image.open(self._qr_path) as qr:
+                            if qr.format != 'PNG' or qr.width != qr.height or qr.width < 29:
+                                raise ValueError('потрібен квадратний PNG з білими полями')
+                            rgb = qr.convert('RGBA')
+                            white = Image.new('RGBA', rgb.size, 'white')
+                            white.alpha_composite(rgb)
+                            gray = white.convert('L')
+                            if gray.getextrema()[0] > 80 or any(
+                                edge.getextrema()[0] < 240 for edge in (
+                                    gray.crop((0, 0, gray.width, 1)),
+                                    gray.crop((0, gray.height - 1, gray.width, gray.height)),
+                                    gray.crop((0, 0, 1, gray.height)),
+                                    gray.crop((gray.width - 1, 0, gray.width, gray.height)))):
+                                raise ValueError('QR повинен мати темний код та білі поля')
+                    except (OSError, ValueError) as exc:
+                        self.warnings.append(f'QR не додано: {exc}')
+                        self._qr_path = None
 
     def background_prompt(self):
         brand = self.cfg['brand']
@@ -165,6 +202,8 @@ class Poster:
 
         composition = '' if scene else background.get('composition') or layout['empty_words']
         geometry = self.layout_geometry()
+        if self.p['layout'] == 'fundraiser_panel':
+            composition += ' Keep the main subject fully visible in the photograph area after cropping; no text, graphics, or QR codes.'
         if self.p['layout'] == 'youtube_block':
             side = self.spec.get('side', 'left')
             geometry = {'body': geometry[f'block_{side}']}
@@ -271,7 +310,46 @@ class Poster:
 
     def layout_geometry(self):
         layout = self.cfg['layouts'][self.p['layout']]
-        return layout.get(self.fmt, layout[self.orient])
+        geometry = layout.get(self.fmt, layout[self.orient])
+        if self.p['layout'] != 'fundraiser_panel':
+            return geometry
+        if self._fundraiser_layout is not None:
+            return self._fundraiser_layout
+        L = dict(geometry)
+        rules = layout['adaptive']
+        x, y, w, h = L['body']
+        # Measure the actual slots, not just the number of characters. Discard
+        # trial diagnostics: only final typography should report font warnings.
+        old_warnings, old_fonts = self.warnings[:], dict(self.fonts_used)
+        items = self.slots(self.p['body'], w * self.W)
+        self.warnings[:] = old_warnings
+        self.fonts_used = old_fonts
+        total = sum(it['height'] for it in items) + sum(it['gap'] for it in items[1:])
+        qr_side = rules['qr_side_fraction'] * self.S if self._qr_path else 0
+        qr_gap = rules['qr_gap_fraction'] * self.S if qr_side else 0
+        if self.orient == 'landscape':
+            end = y + h
+            if qr_side:
+                L['qr'] = [x, end - qr_side / self.H, qr_side / self.W, qr_side / self.H]
+                end -= (qr_side + qr_gap) / self.H
+            L['body'] = [x, y, w, end - y]
+        else:
+            pad = rules['panel_padding']
+            end = 0.81 if self.fmt == '9:16' else 0.96
+            if qr_side:
+                L['qr'] = [x, end - qr_side / self.H, qr_side / self.W, qr_side / self.H]
+                end -= (qr_side + qr_gap) / self.H
+            ideal = end - pad - total / (self.H * rules['target_utilization'])
+            # Preserve enough room for the subject and for the text. Stories
+            # have a smaller safe area, so their maximum is lower.
+            upper = min(rules['photo_max'], end - pad - 0.12)
+            lower = min(rules['photo_min'], upper)
+            split = max(lower, min(upper, ideal))
+            L['photo'] = [0, 0, 1, split]
+            L['panel'] = [0, split, 1, 1 - split]
+            L['body'] = [x, split + pad, w, end - split - pad]
+        self._fundraiser_layout = L
+        return L
 
     def logo_zone(self):
         logo = self.p.get('logo', {})
@@ -334,7 +412,7 @@ class Poster:
         height = lh * len(lines) + (0.7 * size if pill else 0)
         return {'slot': slot, 'st': st, 'lines': lines, 'font': fnt, 'size': size, 'tr': tr,
                 'lh': lh, 'height': height, 'width': widest + (1.2 * size if pill else 0),
-                'gap': st.get('gap_before', 0.02) * self.S}
+                'gap': st.get('gap_before', 0.02) * self.S * (self.size_scale if self.p['layout'] == 'fundraiser_panel' else 1)}
 
     def draw_line(self, img, x, baseline, text, it, line_idx=0):
         st, fnt, size, tr = it['st'], it['font'], it['size'], it['tr']
@@ -522,7 +600,7 @@ class Poster:
         bg_path = find(bg) if bg else None
         if bg and not bg_path:
             self.warnings.append(f'фон {bg} не знайдено — суцільний колір')
-        if self.p['layout'] == 'photo_panel':
+        if self.p['layout'] in ('photo_panel', 'fundraiser_panel'):
             return self.base_panel(find(self.spec.get('photo')) or bg_path)
         if bg_path:
             return self.fit(bg_path, self.W, self.H, self.spec.get('focus', (0.5, 0.5))).convert('RGBA')
@@ -534,7 +612,7 @@ class Poster:
         return img
 
     def base_panel(self, photo_path):
-        L = self.cfg['layouts']['photo_panel'][self.orient]
+        L = self.layout_geometry()
         rgb = self.color('bg')
         img = Image.new('RGBA', (self.W, self.H), rgb + (255,))
         px, py, pw, ph = [int(v) for v in self.zone(L['photo'])]
@@ -599,6 +677,10 @@ class Poster:
                 if it['slot'] == 'title' and idx + 1 < len(items):
                     items[idx + 1]['gap'] += 0.05 * self.S
         bbox = self.draw_stack(img, items, body_rect, anchor, align)
+        if self.p['layout'] == 'fundraiser_panel':
+            self.check_fundraiser_geometry(items, body_rect, bbox, L)
+            if self._qr_path and L.get('qr'):
+                self.draw_fundraiser_qr(img, L['qr'])
         if divider and bbox:
             for idx, it in enumerate(items):
                 if it['slot'] == 'title' and idx + 1 < len(items):
@@ -635,6 +717,48 @@ class Poster:
         else:
             variant = lg.get('variant', 'vertical')
         self.place_logo(img, self.zone(self.logo_zone()), variant, lg.get('tone', 'dark'))
+
+    def check_fundraiser_geometry(self, items, rect, bbox, geometry):
+        rules = self.cfg['layouts']['fundraiser_panel']['adaptive']
+        self.metrics['photo_fraction'] = round(geometry['photo'][2] * geometry['photo'][3], 3)
+        self.metrics['qr_included'] = False
+        if not bbox:
+            self.warnings.append('порожній текстовий блок збору')
+            return
+        utilization = (bbox[3] - bbox[1]) / rect[3]
+        self.metrics['body_utilization'] = round(utilization, 3)
+        self.metrics['body_bbox'] = [round(v) for v in bbox]
+        if utilization < rules['min_utilization']:
+            self.warnings.append('збір: забагато вільного простору в текстовій панелі — переглянь композицію')
+        if (bbox[0] < rect[0] - 1 or bbox[1] < rect[1] - 1 or
+                bbox[2] > rect[0] + rect[2] + 1 or bbox[3] > rect[1] + rect[3] + 1):
+            self.warnings.append('збір: текст виходить за межі панелі')
+        slots = {it['slot']: it for it in items}
+        goal = slots.get('fundraising_goal')
+        if goal:
+            detail = max((slots[k]['size'] for k in ('recipient', 'description') if k in slots), default=0)
+            if detail and goal['size'] < 1.5 * detail:
+                self.warnings.append('збір: сума недостатньо виділена відносно уточнень')
+            self.metrics['goal_font_px'] = round(goal['size'])
+        # A 12 px glyph on the 320 px preview is a conservative review trigger,
+        # not a substitute for checking the exported image visually.
+        for it in items:
+            if it['slot'] in ('title', 'fundraising_goal') and it['size'] * 320 / self.W < 12:
+                self.warnings.append(f"збір: {it['slot']} замалий у прев’ю 320 px")
+
+    def draw_fundraiser_qr(self, img, rect):
+        x, y, w, h = (round(v) for v in self.zone(rect))
+        side = min(w, h)
+        with Image.open(self._qr_path) as qr:
+            raster = Image.new('RGBA', qr.size, 'white')
+            raster.alpha_composite(qr.convert('RGBA'))
+            # Nearest neighbour avoids introducing grey edges. The supplied
+            # raster must already contain the full quiet zone. Never redraw it.
+            raster = raster.resize((side, side), Image.Resampling.NEAREST)
+            img.alpha_composite(raster, (x, y))
+        self.metrics['qr_included'] = True
+        self.metrics['qr_bbox'] = [x, y, x + side, y + side]
+        self.metrics['qr_scan_verified'] = False  # human scan required
 
     def render_weekly(self, img):
         L = self.layout_geometry()
@@ -743,6 +867,8 @@ def render_output(poster):
     report = {'out': out, 'preview_320': prev, 'size': [poster.W, poster.H],
               'waves': poster.waves_on() if poster.p.get('layout') not in ('weekly_schedule', 'youtube_block') else False,
               'fonts': poster.fonts_used, 'warnings': poster.warnings}
+    if poster.metrics:
+        report['layout_metrics'] = poster.metrics
     return report
 
 
