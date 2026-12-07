@@ -1,0 +1,14 @@
+interface:
+  display_name: YouTube-прев’ю · Спасіння
+  short_description: Обкладинки трансляцій за датою, сезоном і святами
+  default_prompt: Використай $spasinnia-youtube-thumbnails для прев’ю на найближчу
+    неділю.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

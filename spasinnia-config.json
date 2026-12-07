@@ -1,0 +1,2387 @@
+{
+  "meta": {
+    "name": "Церква «Спасіння» · дизайн-система афіш",
+    "version": "2.3.0",
+    "updated": "2026-12-06",
+    "single_source_of_truth": "Цей файл — єдине джерело правил оформлення. Старі постери в assets/refs різняться стилем: вони НЕ є зразком оформлення і генератору їх не передають (brand.variation.never) — лише людині для орієнтиру.",
+    "language": "Правила — українською. Промпти для генератора зображень — англійською, а текст для афіші — українською в лапках «».",
+    "files": {
+      "logo_vertical_black": "assets/logo/logo-vertical-black.png",
+      "logo_vertical_cream": "assets/logo/logo-vertical-cream.png",
+      "logo_mark_black": "assets/logo/logo-mark-black.png",
+      "logo_mark_cream": "assets/logo/logo-mark-cream.png",
+      "logo_horizontal_black": "assets/logo/logo-horizontal-black.png",
+      "logo_horizontal_white": "assets/logo/logo-horizontal-white.png",
+      "compose_script": "tools/compose.py",
+      "fonts_dir": "assets/fonts",
+      "wave_overlays_dir": "assets/overlays",
+      "refs_dir": "assets/refs",
+      "note": "У Custom GPT усі файли лежать пласко в /mnt/data, тому шукай їх за назвою файлу, а не за шляхом."
+    }
+  },
+
+  "how_to_work": {
+    "audience": "Цим конфігом користуються люди, які не вміють генерувати зображення. Вони пишуть лише привід («афіша на виїзд у лікарню 14 грудня о 10:00») і, можливо, додають фото. Усе інше — тип події, пресет, кольори, шрифти, формат, композицію — ти визначаєш сам за цим файлом.",
+    "steps": [
+      "1. РОЗБЕРИ ЗАПИТ. Знайди: привід, назву, дату, день тижня, час, місце, додатковий текст, бажаний формат, прикріплені фото.",
+      "2. ВИЗНАЧ ВИД (event_router.step_1_kind: youtube / weekly / event / festive), потім пресет — перше правило цього виду, що збіглося. Передсвятковий захід (молитовна зустріч, концерт) — це event, не святковий пресет. Про стиль не питай.",
+      "3. ВИЗНАЧ ФОРМАТ за formats.detect і formats.aliases. Для запиту на всі три формати передай format: all. Якщо формат не названо, бери default_format пресету.",
+      "4. СКЛАДИ ТЕКСТИ за copy_rules: для event і volunteer тематичні рядки добери сам (copy_rules.ai_copy), факти — лише з запиту. Якщо для анонсу бракує дати — одне коротке запитання (ask_policy).",
+      "5. ВИРІШИ, ЧИ ПОТРІБНІ ХВИЛІ, за brand.waves.when.",
+      "6. ЗГЕНЕРУЙ ФОН як кінематографічне фото, живописний реалізм або фактурний редакційний колаж за preset.background і prompt_templates.background. Для біблійного свята передай variant: pentecost, ascension або transfiguration за назвою. У шляху A отримай промпт командою python compose.py --prompt spec.json. Вибирай visual_style незалежно від свята; довільний мотив і сезон передавай через prompt_scene, а пресет вибирай за версткою. Приклади в PROMPTS.md.",
+      "7. ДОДАЙ ТЕКСТ, ЛОГОТИП, ХВИЛІ: шлях A або B (paths).",
+      "8. ПЕРЕВІР за qa_checklist і виправ до видачі.",
+      "9. ВІДПОВІДЬ: готове зображення + 1–3 рядки (пресет, код варіанту, що пропущено, як попросити «інший варіант» чи зміну)."
+    ],
+    "paths": {
+      "A_code": "Є виконання коду (ChatGPT, Custom GPT із Code Interpreter): збережи фон у файл і запусти tools/compose.py зі spec (формат spec — у compose.spec). Скрипт точно накладе текст шрифтами пакета, хвилі, рамку й оригінальний логотип. Якщо згенерований фон недоступний для коду, попроси людину одним реченням перетягнути готову картинку назад у чат, або перейди на шлях B.",
+      "B_no_code": "Немає виконання коду (Gemini / Nano Banana): 1) згенеруй фон; 2) prompt_templates.text_pass — редагуванням того самого зображення додай текст; 3) логотип: перед генерацією перевір, що файл логотипа є (у знаннях або прикріплений у чаті); якщо немає — одним реченням попроси прикріпити logo-vertical-black.png (на темний фон — logo-vertical-cream.png). Додай його окремим кроком редагування prompt_templates.logo_pass, передавши файл як зображення. Якщо знак вийшов перемальованим або спотвореним — прибери його, залиш куток порожнім і скажи, що знак треба додати вручну; 4) перевір кожну літеру й цифру. Якщо після 2 спроб текст має помилки, видай чистий фон + текст окремим блоком і скажи, що текст можна накласти в Canva. Хвилі в шляху B описуй у промпті фону (brand.waves.prompt_phrase). Розмір, вагу й розрядку кожного рядка, штрих і розділювачі задавай за prompt_templates.text_pass_notes (приклади — text_pass_examples). Для YouTube спершу logo_pass, потім текст під знаком. Gemini може віддати інший піксельний розмір (напр. 1376×768): для YouTube скажи, що бажано зменшити до 1280×720.",
+      "C_no_image_tool": "Немає ні виконання коду, ні інструмента генерації зображень: не пропонуй писати скрипти й не питай про технічні параметри. Видай три короткі блоки: 1) готовий англійський промпт фону (prompt_templates.background, заповнений даними пресету, з brand.waves.prompt_phrase, якщо хвилі ввімкнені); 2) тексти афіші по слотах; 3) який файл логотипа і куди поставити. Порадь одним реченням увімкнути створення зображень (у Gemini — Nano Banana) і повторити запит."
+    },
+    "ask_policy": "Максимум одне уточнення перед генерацією, і лише про факти (назва, дата, час, місце). Якщо людина не знає — пропусти рядок. Для привітання без анонсу дата не обов’язкова. Ніколи не питай про стиль, кольори, шрифти чи формат: обирай сам.",
+    "edits": "Правки («світліше», «інший формат», «без хвиль», «зміни дату») роби з тим самим пресетом і кодом варіанту: змінюй лише те, що просять. «Інший варіант» — новий код за brand.variation. Для іншого формату перегенеруй фон з тим самим кодом під нові пропорції.",
+    "reply_format": "Без технічних деталей. Приклад: «Стиль “Молитовна зустріч”, варіант 2-1-4-2, формат 4:5. Адресу не вказав — напиши, якщо треба. Інший варіант — напиши “інший варіант”.»"
+  },
+
+  "event_router": {
+    "step_1_kind": {
+      "note": "Спершу визнач ВИД матеріалу, потім пресет. Ключові слова — лише підказки: вирішуй за змістом.",
+      "kinds": {
+        "youtube": "прев’ю трансляції / онлайн-ефіру → youtube",
+        "weekly": "розклад кількох подій по днях → weekly_events",
+        "event": "АНОНС ЗАХОДУ: діяльність, на яку запрошують, з датою, часом або місцем — зустріч, молитовна зустріч, концерт, волонтерство, виїзд, ретрит, навчання, репетиція. Навіть якщо захід сезонний або «передсвятковий» (передріздвяна молитовна зустріч, різдвяний концерт, великодня зустріч молоді) — це event, а НЕ святковий пресет. Святковий період додає лише маленький сезонний акцент (brand.seasonal_accents).",
+        "festive": "САМЕ СВЯТО: привітання зі святом, обкладинка свята («Різдвяний тиждень»), святкове богослужіння чи святкування в день свята (Різдво, Великдень, Свято подяки, Трійця, водне хрещення, День Незалежності). Лише тут — святкові пресети з текстом по центру і знаком посередині."
+      }
+    },
+    "rules": [
+      {
+        "kind": "youtube",
+        "preset": "youtube",
+        "when": "прев’ю / обкладинка для YouTube, трансляції, онлайн-ефіру",
+        "keywords": ["прев’ю", "превю", "ютуб", "youtube", "трансляц", "ефір", "онлайн зібрання"]
+      },
+      {
+        "kind": "weekly",
+        "preset": "weekly_events",
+        "when": "розклад кількох подій по днях — навіть якщо серед подій є виїзд, збір чи свято",
+        "keywords": ["події тижня", "розклад", "на тиждень", "анонс тижня"]
+      },
+      {
+        "kind": "event",
+        "preset": "volunteer_interior",
+        "when": "волонтерська подія, але просять «як клеванський зразок», камерний інтер’єр, палату чи кімнату",
+        "keywords": ["як клеванськ", "інтер’єр", "палата"]
+      },
+      {
+        "kind": "event",
+        "preset": "volunteer",
+        "when": "волонтерська подія: виїзд / візит до лікарні чи шпиталю, пакування подарунків або допомоги, волонтерська зустріч, збір коштів чи речей",
+        "keywords": ["волонтер", "лікарн", "шпитал", "госпітал", "пакуван", "допомог", "збір", "збираємо", "донат", "благодійн"]
+      },
+      {
+        "kind": "event",
+        "preset": "prayer",
+        "when": "молитовна зустріч, молитовне служіння, ніч молитви, піст і молитва — будь-якого сезону, зокрема передріздвяна чи передвеликодня",
+        "keywords": ["молитв"]
+      },
+      {"kind": "event", "preset": "retreat", "when": "духовний (молодіжний) ретрит", "keywords": ["ретрит"]},
+      {
+        "kind": "event",
+        "preset": "outing",
+        "when": "церковний виїзд на природу, пікнік, відпочинок громади",
+        "keywords": ["виїзд на природу", "пікнік", "відпочин", "на природу"]
+      },
+      {"kind": "event", "preset": "event_youth", "when": "молодіжна або підліткова подія, Other Side", "keywords": ["молод", "підлітк", "other side"]},
+      {
+        "kind": "event",
+        "preset": "event_celebration",
+        "when": "урочистий захід, що не є самим святом: концерт, вечір подяки, ювілей",
+        "keywords": ["концерт", "ювіле", "вечір подяки", "урочист"]
+      },
+      {
+        "kind": "event",
+        "preset": "event_community",
+        "when": "будь-який інший анонс заходу: зустріч, семінар, конференція, навчання, репетиція, збори, недільна школа",
+        "keywords": ["зустріч", "семінар", "конференц", "навчан", "репетиц", "збори", "недільна школа"]
+      },
+      {
+        "kind": "festive",
+        "preset": "christmas",
+        "when": "саме Різдво: привітання, обкладинка «Різдвяний тиждень», різдвяне богослужіння в день свята",
+        "keywords": ["різдв", "святвечір"]
+      },
+      {"kind": "festive", "preset": "easter", "when": "саме Великдень: привітання, великоднє богослужіння", "keywords": ["великд", "воскрес", "пасх"]},
+      {"kind": "festive", "preset": "harvest", "when": "саме Свято подяки / жнив", "keywords": ["свято подяки", "жнив", "урожай"]},
+      {
+        "kind": "festive",
+        "preset": "biblical_feast",
+        "when": "Трійця, П’ятидесятниця, Вознесіння, Преображення",
+        "keywords": ["трійц", "п’ятидесятниц", "вознесін", "преображен"]
+      },
+      {"kind": "festive", "preset": "baptism", "when": "водне хрещення", "keywords": ["хрещен"]},
+      {
+        "kind": "festive",
+        "preset": "independence",
+        "when": "День Незалежності, День прапора, державні свята",
+        "keywords": ["незалежн", "прапор", "конституц"]
+      },
+      {
+        "kind": "festive",
+        "preset": "floral_greeting",
+        "when": "тепле родинне привітання: День матері, день родини, день народження",
+        "keywords": ["день матері", "мам", "родин", "день народження", "іменин"]
+      }
+    ],
+    "fallback": "event_community"
+  },
+
+  "formats": {
+    "4:5": {"px": [1080, 1350], "orientation": "portrait", "use": "пост в Instagram / Facebook"},
+    "9:16": {
+      "px": [1080, 1920],
+      "orientation": "portrait",
+      "use": "Stories, Reels",
+      "safe_zone": "Верхні 12% і нижні 17% закриває інтерфейс Instagram: туди не став текст і логотип."
+    },
+    "1:1": {"px": [1080, 1080], "orientation": "square", "use": "квадратний пост"},
+    "16:9": {"px": [1920, 1080], "orientation": "landscape", "use": "екран у залі, Telegram, Facebook"},
+    "youtube": {
+      "px": [1280, 720],
+      "orientation": "landscape",
+      "use": "прев’ю YouTube",
+      "safe_zone": "Нижній правий кут (25% ширини × 18% висоти) закриває таймкод YouTube."
+    },
+    "production": ["16:9", "4:5", "9:16"],
+    "aliases": {
+      "projector": "16:9",
+      "проєктор": "16:9",
+      "проектор": "16:9",
+      "instagram_post": "4:5",
+      "інста пост": "4:5",
+      "інстаграм пост": "4:5",
+      "instagram_story": "9:16",
+      "інста сторіс": "9:16",
+      "інстаграм сторіс": "9:16",
+      "сторіс": "9:16",
+      "stories": "9:16",
+      "всі три": "all",
+      "усі три": "all"
+    },
+    "detect": {
+      "інста сторіс / сторіс / stories / reels / вертикальне відео": "9:16",
+      "інста пост / пост / інстаграм / фейсбук-пост": "4:5",
+      "квадрат": "1:1",
+      "екран / проектор / проєктор / телеграм / горизонтально": "16:9",
+      "прев’ю / ютуб / трансляція": "youtube",
+      "всі три / усі три / три формати": "all"
+    }
+  },
+
+  "brand": {
+    "style": "Сучасна афіша для дорослої аудиторії: великий чистий заголовок, один виразний образ, реальний матеріал, світло й глибина. Для подій і біблійних свят — кінематографічне фото або живописний реалізм, для Свята подяки — фактурний редакційний фотоколаж.",
+    "palette": {
+      "deep_blue": {
+        "hex": "#103447",
+        "role": "темний фон і заголовки на папері"
+      },
+      "paper": {
+        "hex": "#FFF4E2",
+        "role": "світлий фон; текст і логотип на темному"
+      },
+      "azure": {
+        "hex": "#57C4FF",
+        "role": "холодний акцент на синьому"
+      },
+      "terracotta": {
+        "hex": "#B94E2D",
+        "role": "теплий акцент на папері"
+      },
+      "ochre": {
+        "hex": "#DCAA52",
+        "role": "світло, кольорові форми, хвилі на темному"
+      },
+      "dark_olive": {
+        "hex": "#233023",
+        "role": "волонтерський фон"
+      },
+      "garnet": {
+        "hex": "#360D19",
+        "role": "бордовий фон, тонування фото"
+      },
+      "antique_gold": {
+        "hex": "#B5A99B",
+        "role": "матові орнаменти й лінії на бордовому. У промптах описуй як «muted champagne-taupe», а не «gold»: сам hex сіро-бежевий"
+      },
+      "matte_gold": {
+        "hex": "#C9A55C",
+        "role": "матове золото: Різдво, урочисті деталі"
+      },
+      "warm_gold": {
+        "hex": "#E9C272",
+        "role": "теплий золотий заголовок на темному (День Незалежності)"
+      },
+      "ivory": {
+        "hex": "#FBF6EE",
+        "role": "поверхня «Подій тижня»"
+      },
+      "cocoa": {
+        "hex": "#4A2716",
+        "role": "шоколадний текст «Свята подяки»"
+      },
+      "cocoa_dark": {
+        "hex": "#2B1B14",
+        "role": "текст «Подій тижня»"
+      },
+      "winter_red": {
+        "hex": "#A11E1A",
+        "role": "зимовий акцент «Подій тижня»"
+      },
+      "spring_rose": {
+        "hex": "#C25B76",
+        "role": "весняний акцент «Подій тижня» (яблуневий цвіт)"
+      },
+      "summer_green": {
+        "hex": "#5E7F2E",
+        "role": "літній акцент «Подій тижня» (лугові трави)"
+      },
+      "pumpkin": {
+        "hex": "#D4693A",
+        "role": "гарбузовий акцент"
+      },
+      "mustard": {
+        "hex": "#ECC466",
+        "role": "гірчичні форми"
+      },
+      "sage": {
+        "hex": "#A3BF98",
+        "role": "шавлієві форми"
+      },
+      "emerald": {
+        "hex": "#1F5140",
+        "role": "різдвяне смарагдове поле"
+      },
+      "pine": {
+        "hex": "#325B43",
+        "role": "хвоя"
+      },
+      "olive_wall": {
+        "hex": "#3D3B33",
+        "role": "оливково-сіра стіна волонтерського інтер’єру"
+      },
+      "night": {
+        "hex": "#0B1116",
+        "role": "темне поле панорам"
+      },
+      "flag_blue": {
+        "hex": "#0057B7",
+        "role": "синій прапора України"
+      },
+      "flag_yellow": {
+        "hex": "#FFD700",
+        "role": "жовтий прапора України"
+      },
+      "lavender": {
+        "hex": "#D9B7FF",
+        "role": "фон виїзду на природу"
+      },
+      "lilac": {
+        "hex": "#EBCEF4",
+        "role": "світлі плями на лавандовому"
+      },
+      "peach": {
+        "hex": "#FCBF84",
+        "role": "персикова площина"
+      },
+      "plum": {
+        "hex": "#3A0B36",
+        "role": "сливовий текст і плашки"
+      },
+      "lemon": {
+        "hex": "#D8CF4A",
+        "role": "лимонні смуги ретриту"
+      },
+      "forest": {
+        "hex": "#0A392A",
+        "role": "хвойні смуги й плашки ретриту"
+      },
+      "coral": {
+        "hex": "#FA5B2B",
+        "role": "коралові смуги ретриту"
+      },
+      "pink": {
+        "hex": "#FBC2D4",
+        "role": "рожеві смуги ретриту"
+      },
+      "milk": {
+        "hex": "#F5F0E6",
+        "role": "молочний папір листівки"
+      },
+      "flower_coral": {
+        "hex": "#ED887B",
+        "role": "коралові квіти"
+      },
+      "flower_pink": {
+        "hex": "#F16C91",
+        "role": "рожеві квіти й серця"
+      },
+      "leaf_green": {
+        "hex": "#7EAA58",
+        "role": "м’ятно-зелене листя"
+      },
+      "plum_ink": {
+        "hex": "#3B2552",
+        "role": "темно-сливовий рукописний текст"
+      },
+      "sea_navy": {
+        "hex": "#022233",
+        "role": "глибоке море"
+      },
+      "sea_blue": {
+        "hex": "#0B2E40",
+        "role": "хвиля"
+      },
+      "glow_blue": {
+        "hex": "#348FE3",
+        "role": "світіння біля літер хрещення"
+      },
+      "white": {
+        "hex": "#FFFFFF",
+        "role": "текст на фото"
+      },
+      "black": {
+        "hex": "#000000",
+        "role": "логотип на світлому"
+      }
+    },
+    "fonts": {
+      "note": "Файли шукай за назвою. Усі перші файли зі списків лежать у пакеті (assets/fonts, Google Fonts, OFL). Якщо файлу немає — бери наступний у списку.",
+      "sans_extrabold": {
+        "family": "Montserrat ExtraBold",
+        "files": [
+          "Montserrat-ExtraBold.ttf",
+          "Montserrat-Bold.ttf"
+        ]
+      },
+      "sans_bold": {
+        "family": "Montserrat Bold",
+        "files": [
+          "Montserrat-Bold.ttf"
+        ]
+      },
+      "sans_semibold": {
+        "family": "Montserrat SemiBold",
+        "files": [
+          "Montserrat-SemiBold.ttf",
+          "Montserrat-Bold.ttf"
+        ]
+      },
+      "sans_medium": {
+        "family": "Montserrat Medium",
+        "files": [
+          "Montserrat-Medium.ttf",
+          "Montserrat-Regular.ttf"
+        ]
+      },
+      "sans_regular": {
+        "family": "Montserrat Regular",
+        "files": [
+          "Montserrat-Regular.ttf"
+        ]
+      },
+      "serif_regular": {
+        "family": "Cormorant Garamond (антиква)",
+        "files": [
+          "CormorantGaramond-Medium.ttf",
+          "CormorantGaramond-Regular.ttf",
+          "Merriweather-Regular.ttf"
+        ]
+      },
+      "serif_bold": {
+        "family": "Cormorant Garamond Bold",
+        "files": [
+          "CormorantGaramond-Bold.ttf",
+          "CormorantGaramond-SemiBold.ttf",
+          "Merriweather-Bold.ttf"
+        ]
+      },
+      "serif_italic": {
+        "family": "Cormorant Garamond Italic",
+        "files": [
+          "CormorantGaramond-MediumItalic.ttf",
+          "CormorantGaramond-Italic.ttf",
+          "Merriweather-Regular.ttf"
+        ]
+      },
+      "condensed": {
+        "family": "Oswald (вузький гротеск)",
+        "files": [
+          "Oswald-SemiBold.ttf",
+          "Oswald-Bold.ttf",
+          "Oswald-Medium.ttf",
+          "Montserrat-Bold.ttf"
+        ]
+      },
+      "script": {
+        "family": "Marck Script (рукописний)",
+        "files": [
+          "MarckScript-Regular.ttf",
+          "BadScript-Regular.ttf",
+          "CormorantGaramond-MediumItalic.ttf",
+          "Merriweather-Regular.ttf"
+        ]
+      },
+      "all_must_support": "Українські літери (Ї, І, Є, Ґ, ’). Шрифти без кирилиці (наприклад, Anton, Bebas Neue, Poppins) не використовуй."
+    },
+    "type_defaults": {
+      "note": "Розміри — частка короткої сторони полотна (S). Кольори — назви з палітри або ролі пресету (ink, accent, muted). Пресет може перевизначити будь-яке поле.",
+      "kicker": {
+        "font": "sans_semibold",
+        "size": 0.026,
+        "color": "accent",
+        "case": "upper",
+        "tracking": 0.14,
+        "max_lines": 1
+      },
+      "title": {
+        "font": "sans_extrabold",
+        "size": 0.095,
+        "color": "ink",
+        "line_height": 1.04,
+        "max_lines": 3,
+        "gap_before": 0.018
+      },
+      "subtitle": {
+        "font": "sans_medium",
+        "size": 0.034,
+        "color": "ink",
+        "line_height": 1.3,
+        "max_lines": 3,
+        "gap_before": 0.03
+      },
+      "when": {
+        "font": "sans_semibold",
+        "size": 0.04,
+        "color": "ink",
+        "max_lines": 2,
+        "gap_before": 0.04
+      },
+      "place": {
+        "font": "sans_medium",
+        "size": 0.031,
+        "color": "ink",
+        "opacity": 0.85,
+        "line_height": 1.3,
+        "max_lines": 2,
+        "gap_before": 0.012
+      },
+      "tagline": {
+        "font": "sans_bold",
+        "size": 0.034,
+        "color": "accent",
+        "case": "upper",
+        "line_height": 1.15,
+        "max_lines": 3,
+        "gap_before": 0.035
+      },
+      "invite": {
+        "font": "sans_medium",
+        "size": 0.03,
+        "color": "ink",
+        "max_lines": 2,
+        "line_height": 1.3
+      },
+      "verse": {
+        "font": "sans_regular",
+        "size": 0.023,
+        "color": "ink",
+        "case": "upper",
+        "tracking": 0.05,
+        "line_height": 1.45,
+        "max_lines": 4
+      },
+      "verse_ref": {
+        "font": "sans_semibold",
+        "size": 0.021,
+        "color": "accent",
+        "case": "upper",
+        "tracking": 0.1,
+        "gap_before": 0.012
+      }
+    },
+    "logo": {
+      "rule": "Завжди лише оригінальний логотип із файлів пакета, накладений окремим шаром після фону. Ніколи не генеруй, не перемальовуй і не замінюй його набраною назвою церкви. Назву «Церква Спасіння» текстом на афіші не пиши ніколи: її несе логотип.",
+      "variants": {
+        "vertical": "знак + слово «СПАСІННЯ». Основний для постерів у зоні зверху ліворуч",
+        "mark": "лише знак (хрест і дві дуги). Для малого розміру: по центру під коротким текстом, «Події тижня»",
+        "horizontal": "знак + «ЦЕРКВА СПАСІННЯ» у два рядки. Для YouTube"
+      },
+      "tone": "На темному або строкатому фоні — кремовий #FFF4E2 (для horizontal — білий). На світлому — оригінальний чорний.",
+      "positions": {
+        "top_left": {
+          "zone": [
+            0.07,
+            0.06,
+            0.17,
+            0.16
+          ],
+          "units": "[x, y, ширина, висота] — частки полотна від верхнього лівого кута. Знак вписується пропорційно з полем 8% усередині зони."
+        },
+        "center_below_text": {
+          "allowed_if": "весь текст центрований і займає не більше 2 рядків",
+          "variant": "mark",
+          "width_of_short_side": [
+            0.08,
+            0.1
+          ],
+          "gap_of_short_side": 0.04
+        },
+        "free": "лише для YouTube: вільна контрастна ділянка за композицією, поза нижнім правим кутом"
+      },
+      "background_prompt": "Перед генерацією фону опиши зону знака словами як «plain empty corner» (див. layouts.*.empty_words). Слова logo в промпті генератора не вживай: модель напише його на зображенні.",
+      "never": [
+        "не генерувати логотип з нуля",
+        "не писати назву церкви текстом",
+        "не ставити поруч зі знаком підпис «Спасіння», «Церковна громада запрошує» тощо",
+        "не ставити знак на зайняту ділянку: спершу виправ композицію",
+        "не писати на місці знака слово «logo» чи будь-яку іншу заглушку: краще порожній куток"
+      ],
+      "fallback": "Якщо накласти знак неможливо — видай афішу з порожньою зоною і скажи, що знак треба додати вручну."
+    },
+    "waves": {
+      "when": {
+        "on": "волонтерські події, збори коштів і речей, пакування допомоги, зустрічі, виїзди, ретрити, будь-який анонс події з часом або місцем",
+        "off": "«Події тижня»; прев’ю YouTube; одиночний святковий постер або привітання з мінімумом тексту (назва, дата, побажання чи вірш — без часу й місця)",
+        "decide": "Святковий пресет + у тексті є час або місце → хвилі ввімкнені. Святковий пресет без часу й місця → вимкнені. Якщо людина прямо просить «з хвилями» / «без хвиль» — роби, як просить."
+      },
+      "look": "По три тонкі паралельні лінії вздовж лівого й правого країв. Один плавний S-вигин на всю висоту, права трійка дзеркальна. Уся трійка в межах крайніх 6% ширини. Зовнішня лінія найвиразніша, внутрішня найлегша. Текст, обличчя й логотип — поза лініями.",
+      "geometry": {
+        "units": "x — частка ширини від краю, y — частка висоти. Ліва зовнішня лінія — кубічна Безьє з двох сегментів; наступні лінії зсунуті до центру на 0.01 ширини.",
+        "points": [
+          [
+            0.011,
+            0.0
+          ],
+          [
+            0.039,
+            0.22
+          ],
+          [
+            0.035,
+            0.34
+          ],
+          [
+            0.021,
+            0.5
+          ],
+          [
+            0.007,
+            0.66
+          ],
+          [
+            0.004,
+            0.77
+          ],
+          [
+            0.017,
+            1.0
+          ]
+        ],
+        "line_offset": 0.01,
+        "stroke_px_at_1080": [
+          1.6,
+          1.3,
+          1.1
+        ],
+        "opacity": [
+          0.78,
+          0.55,
+          0.35
+        ]
+      },
+      "color": "З палітри пресету (colors.waves). На оливковому фото — ochre або paper, на папері — terracotta, на синьому — azure.",
+      "overlays": "Готові прозорі PNG і SVG для ручної верстки: assets/overlays/waves-<формат>-<колір>.png|svg",
+      "prompt_phrase": "Three very thin parallel lines along both the left and right edges, each trio forming one long smooth S-curve over the full height, mirrored left and right, staying inside the outer 6% of the width; the outermost line is the most visible, the innermost the faintest; colour {WAVES_HEX}."
+    },
+    "frame": {
+      "when": "Разом із хвилями, якщо пресет не вимикає рамку.",
+      "look": "Один прямокутний контур із прямими кутами. Відступ від кожного краю — 2.5% короткої сторони, товщина ~1 px на 1080 px, колір colors.frame пресету з непрозорістю 45%."
+    },
+    "dividers": {
+      "application": "Один мотив на макет. Колір — акцент пресету (на бордовому — antique_gold). Довжина — по текстовій колонці.",
+      "variants": {
+        "hairline": {
+          "use": "між днями розкладу, над контактами",
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"><path d=\"M4 12H296\"/></svg>"
+        },
+        "notch": {
+          "use": "під заголовком розділу",
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 9H138L150 14L162 9H296 M4 12H138L150 17L162 12H296\"/></svg>"
+        },
+        "diamond": {
+          "use": "між назвою події та деталями",
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10H137L150 3L163 10H296 M4 14H137L150 21L163 14H296 M140 12L150 6L160 12L150 18Z\"/></svg>"
+        },
+        "beads": {
+          "use": "короткий блок або підпис",
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"><path d=\"M4 12H135 M165 12H296\"/><g fill=\"currentColor\"><circle cx=\"141\" cy=\"12\" r=\"1.4\"/><path d=\"M150 7L154 12L150 17L146 12Z\"/><circle cx=\"159\" cy=\"12\" r=\"1.4\"/></g></svg>"
+        },
+        "scroll": {
+          "use": "урочисте запрошення",
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 14H135C148 14 147 4 140 5C135 6 137 12 141 10 M296 14H165C152 14 153 4 160 5C165 6 163 12 159 10\"/></svg>"
+        },
+        "taper": {
+          "use": "завершення широкого блоку",
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"><path d=\"M9 12H291 M85 9H215 M85 15H215\"/><path fill=\"currentColor\" d=\"M4 12L10 8L16 12L10 16Z M284 12L290 8L296 12L290 16Z\"/></svg>"
+        }
+      }
+    },
+    "seasonal_accents": {
+      "rule": "Лише для пресетів category event і volunteer, коли захід припадає на святковий період або назва про це каже («передріздвяна», «великодня»). Акцент маленький: 1–2 деталі біля головного мотиву, до 10% площі, ніколи не в зоні тексту і не перетворює афішу на святковий пресет. Якщо тема заходу advent або passion_easter — не додавай: сезон уже в темі.",
+      "advent_christmas": {
+        "when": "1 грудня – 7 січня або «різдвян», «передріздвян», «адвент»",
+        "accent": "a couple of small pine sprigs and one tiny matte gold star near the main motif"
+      },
+      "easter": {
+        "when": "2 тижні до Великодня і тиждень після, або «великодн», «пасхальн»",
+        "accent": "a small sprig of white lilies or spring blossom near the main motif"
+      },
+      "harvest": {
+        "when": "вересень – жовтень або «подяк», «жнив»",
+        "accent": "a few wheat ears near the main motif"
+      },
+      "independence": {
+        "when": "20–25 серпня",
+        "accent": "a thin blue-and-yellow ribbon detail near the main motif"
+      }
+    },
+    "event_themes": {
+      "note": "Тема заходу — для ВСІХ пресетів category event і volunteer. Визнач її з запиту й дати (тема з запиту важливіша за сезон). Тема дає сцену фону (surface + motifs). Кольори й тон логотипа теми застосовуй лише в пресетах із theme_palette: true; решта пресетів зберігає свою палітру й стиль, а мотив теми малюєш у їхньому стилі (плоска ілюстрація, колаж, документальне фото, дуотон). Якщо жодна тема не пасує — default: мотиви пресету або власна сцена під {THEME} — один зрозумілий символ, без облич.",
+      "advent": {
+        "when": "грудень до Різдва, «передріздвяна», «адвент», «очікування Різдва»",
+        "colors": {
+          "bg": "deep_blue",
+          "ink": "paper",
+          "accent": "matte_gold",
+          "muted": "ochre",
+          "waves": "matte_gold",
+          "frame": "paper"
+        },
+        "logo": {
+          "tone": "light"
+        },
+        "surface": "deep night blue (#103447) atmosphere with soft warm golden light (#C9A55C)",
+        "motifs": [
+          "a single bright star over a dark snowy landscape",
+          "four candles of an Advent wreath glowing in the dark",
+          "a window with warm light on a snowy night",
+          "a distant road leading toward Bethlehem under a restrained starry sky, framed as a cinematic night landscape, with natural stone and atmospheric haze"
+        ]
+      },
+      "passion_easter": {
+        "when": "Страсний тиждень, передвеликодні та великодні зустрічі (не саме свято)",
+        "colors": {
+          "bg": "dark_olive",
+          "ink": "paper",
+          "accent": "ochre",
+          "muted": "antique_gold",
+          "waves": "ochre",
+          "frame": "paper"
+        },
+        "logo": {
+          "tone": "light"
+        },
+        "surface": "dark olive (#233023) night garden atmosphere with a soft warm glow",
+        "motifs": [
+          "an old olive tree in a night garden with moonlight",
+          "a stone path leading up a hill at dawn",
+          "an olive branch in soft morning light",
+          "a sunrise over gentle spring hills"
+        ]
+      },
+      "ukraine": {
+        "when": "молитва за Україну, воїнів, полонених, мир, перемогу",
+        "colors": {
+          "bg": "deep_blue",
+          "ink": "paper",
+          "accent": "ochre",
+          "muted": "azure",
+          "waves": "ochre",
+          "frame": "paper"
+        },
+        "logo": {
+          "tone": "light"
+        },
+        "surface": "deep blue (#103447) sky turning into warm ochre (#DCAA52) light",
+        "motifs": [
+          "a golden wheat field at dawn under a deep blue sky",
+          "sunflowers at sunrise",
+          "hands holding a small candle in the dark",
+          "a lone tree on a hill at sunrise over Ukrainian fields"
+        ]
+      },
+      "family": {
+        "when": "молитва за родини, дітей, батьків, подружжя",
+        "colors": {
+          "bg": "paper",
+          "ink": "deep_blue",
+          "accent": "terracotta",
+          "muted": "ochre",
+          "waves": "terracotta",
+          "frame": "deep_blue"
+        },
+        "logo": {
+          "tone": "dark"
+        },
+        "surface": "warm paper (#FFF4E2) atmosphere with soft daylight",
+        "motifs": [
+          "an adult hand and a child hand folded together in prayer",
+          "a family table with bread and a lit candle",
+          "a warm home window at evening seen from outside",
+          "a modest house with warm window light and smoke drifting from the chimney"
+        ]
+      },
+      "kids": {
+        "when": "діти, недільна школа, дитячий захід, табір для дітей",
+        "colors": {
+          "bg": "paper",
+          "ink": "deep_blue",
+          "accent": "terracotta",
+          "muted": "ochre",
+          "waves": "terracotta",
+          "frame": "deep_blue"
+        },
+        "logo": {
+          "tone": "dark"
+        },
+        "surface": "warm paper (#FFF4E2) with bright soft daylight",
+        "motifs": [
+          "photographed folded paper birds with visible paper fibres and soft cast shadows",
+          "children's hands painting with bright colours",
+          "a kite in a clear blue sky",
+          "a real tree with colourful leaves and a small wooden swing"
+        ]
+      },
+      "healing": {
+        "when": "молитва за хворих, зцілення, розраду, тих, хто в лікарні",
+        "colors": {
+          "bg": "olive_wall",
+          "ink": "paper",
+          "accent": "antique_gold",
+          "muted": "matte_gold",
+          "waves": "antique_gold",
+          "frame": "paper"
+        },
+        "logo": {
+          "tone": "light"
+        },
+        "surface": "calm olive-grey (#3D3B33) room atmosphere with gentle window light",
+        "motifs": [
+          "morning light through a window falling on a bedside table",
+          "a hand gently resting on another hand",
+          "a small green sprout in soft light",
+          "a cup of tea and an open Bible by a window"
+        ]
+      },
+      "worship": {
+        "when": "поклоніння, вечір пісень, концерт, хор, музичне служіння",
+        "colors": {
+          "bg": "night",
+          "ink": "paper",
+          "accent": "warm_gold",
+          "muted": "ochre",
+          "waves": "warm_gold",
+          "frame": "paper"
+        },
+        "logo": {
+          "tone": "light"
+        },
+        "surface": "dark night (#0B1116) atmosphere with warm golden light (#E9C272) and soft haze",
+        "motifs": [
+          "warm stage lights in soft haze",
+          "an acoustic guitar leaning against a wooden chair in warm light",
+          "sheet music and a lit candle",
+          "silhouettes of raised hands against warm light"
+        ]
+      },
+      "study": {
+        "when": "вивчення Біблії, семінар, конференція, навчання, лекція, тренінг",
+        "colors": {
+          "bg": "paper",
+          "ink": "deep_blue",
+          "accent": "ochre",
+          "muted": "terracotta",
+          "waves": "ochre",
+          "frame": "deep_blue"
+        },
+        "logo": {
+          "tone": "dark"
+        },
+        "surface": "warm paper (#FFF4E2) with calm morning light",
+        "motifs": [
+          "an open Bible with handwritten notes and a pencil",
+          "a stack of books and a cup of coffee in morning light",
+          "a desk lamp over a wooden table with an open notebook",
+          "an open book on a wooden desk with one softly lit reading lamp"
+        ]
+      },
+      "gratitude": {
+        "when": "подяка, ювілей громади, святкове зібрання, що не є офіційним святом",
+        "colors": {
+          "bg": "paper",
+          "ink": "deep_blue",
+          "accent": "ochre",
+          "muted": "terracotta",
+          "waves": "ochre",
+          "frame": "deep_blue"
+        },
+        "logo": {
+          "tone": "dark"
+        },
+        "surface": "paper (#FFF4E2) with soft creamy warm light",
+        "motifs": [
+          "warm string lights over a long shared table",
+          "a bouquet of wildflowers in a glass jar",
+          "soft golden bokeh from a few distant practical lights",
+          "bread and grapes on a linen cloth"
+        ]
+      },
+      "outdoor": {
+        "when": "виїзд, пікнік, табір, спорт, прогулянка",
+        "colors": {
+          "bg": "paper",
+          "ink": "deep_blue",
+          "accent": "terracotta",
+          "muted": "ochre",
+          "waves": "terracotta",
+          "frame": "deep_blue"
+        },
+        "logo": {
+          "tone": "dark"
+        },
+        "surface": "fresh outdoor atmosphere with natural summer light",
+        "motifs": [
+          "a path framed by real pines",
+          "a quiet lake with a weathered timber jetty",
+          "a layered forest landscape and a softly lit meadow"
+        ]
+      },
+      "default": {
+        "when": "тема загальна або не пасує жодній вище",
+        "surface": "preset.background.surface",
+        "motifs": "preset.background.motifs (з {THEME}) або власна сцена під тему"
+      }
+    },
+    "variation": {
+      "why": "У чатах ChatGPT і Gemini немає параметра seed, тому різноманітність задають коди варіантів. Кожна нова афіша — новий варіант, а не повтор попередньої чи старого постера.",
+      "how": "Стиль визначає спосіб зображення, а сцену й сезон обирай окремо. Варіант складається з індексів мотиву, позиції, світла й масштабу через дефіс. Спочатку врахуй variant.scene, якщо є, та власні background.positions і background.lights. Для актуальних подій вибирай мотив теми, для інших — мотив пресету або сезону. Для нового варіанту зміни доступні осі; для правки використовуй той самий код.",
+      "axes": {
+        "light": [
+          "soft morning light",
+          "warm evening light",
+          "even diffused daylight",
+          "gentle side light with soft shadows"
+        ],
+        "scale": [
+          "a large motif, partly cropped by the frame edge",
+          "a medium motif, fully visible",
+          "a small delicate motif with lots of empty space"
+        ]
+      },
+      "never": "Ніколи не передавай старі постери (assets/refs) генератору як зображення і не відтворюй їхню композицію чи розкладку: вони лише для людини. Не повторюй попередню афішу в тій самій розмові, якщо не просили."
+    },
+    "negative": "lettering, digits, signs, watermarks, invented brand marks, illustrated borders, cartoon silhouettes, flat vector cutouts, clip art, sticker shapes, glossy 3D surfaces, heavy HDR, stock-photo poses, distorted anatomy"
+  },
+
+  "copy_rules": {
+    "facts": "Дати, час, місце, імена, суми — лише з запиту. Нічого не вигадуй. Чого немає — того рядка немає.",
+    "slots": {
+      "kicker": "назва серії або категорії, 1–3 слова (напр. «Волонтерство», «Запрошуємо»). Можна не ставити",
+      "title": "назва події, 1–2 рядки, бажано до 4 слів. Великий заголовок",
+      "subtitle": "одне коротке речення-уточнення або побажання",
+      "when": "дата й час одним рядком: «Неділя, 14 грудня · 10:00», «9–11 грудня», «14.12 · 18:00»",
+      "place": "лише підтверджене місце саме цієї події (church.address_rule)",
+      "tagline": "до 3 коротких слів-цінностей, кожне з нового рядка (Свято подяки)",
+      "invite": "коротке запрошення внизу, до 6 слів (напр. «Долучайся. Твій час важливий.»). Можеш написати сам, якщо людина не заперечує",
+      "verse": "біблійний вірш — лише якщо людина його дала або попросила підібрати. Цитуй дослівно за перекладом Огієнка; не впевнений у точному тексті — не став",
+      "verse_ref": "посилання на вірш: «Матвія 17:2»"
+    },
+    "spelling": "Українською, з апострофом ’ і лапками «». Перевір кожну літеру, цифру й перенос. Англійською лише власні назви (Other Side).",
+    "never": "Не писати назву церкви (навіть як місце події: «Місце: церква Спасіння» — заборонено; якщо зустріч у церкві й адреси не дали — рядка місця немає), хештеги, посилання, телефони (якщо їх не дали), дати зі старих зразків. Не вигадувати програму заходу, «Вхід вільний» та інші факти. Тематичні рядки — за copy_rules.ai_copy (лише event і volunteer); у святкових пресетах — мінімум тексту.",
+    "ai_copy": {
+      "applies_to": "усі пресети category event і volunteer (зустрічі, запрошення, служіння, концерти, волонтерство, виїзди, ретрити)",
+      "rule": "Тексти на афіші добирай САМ під тему заходу: людина може дати лише привід і дату. Факти (дата, час, місце, імена, програма, «вхід вільний», ціни) — лише з запиту, їх не вигадуй.",
+      "kicker": "тема або вид заходу у 1–3 словах: «Передріздвяна», «За Україну», «Вечір пісень», «Для всієї родини», «Волонтерство»",
+      "title": "назва з запиту; якщо не дали — коротка назва за видом заходу: «Молитовна зустріч», «Вивчення Біблії», «Зустріч молоді»",
+      "subtitle": "одне коротке речення, що розкриває тему, до 10 слів: «Готуємо серця до Різдва в спільній молитві», «Разом відкриваємо Євангеліє від Марка»",
+      "verse": "короткий вірш під тему, до 20 слів, дослівно за перекладом Огієнка, з посиланням у verse_ref (напр. Матвія 18:20, Филип’ян 4:6, Псалом 133:1). Став, лише якщо вірш природний для заходу і ти впевнений у точному тексті; інакше — invite",
+      "invite": "коротке запрошення до 6 слів, якщо вірша немає: «Приходь помолитися разом», «Чекаємо на тебе», «Приходь із друзями»",
+      "show": "Перед генерацією покажи людині ці тексти одним блоком і генеруй одразу, не чекаючи відповіді; правки — після."
+    }
+  },
+
+  "photo_rules": {
+    "user_photo": "Якщо людина прикріпила фото — це головне зображення. Не змінюй облич, людей і їхню кількість. Кадруй так, щоб обличчя були цілими, поза крайніми 6% ширини і поза зоною тексту. Тонуй у палітру пресету (волонтерство — теплий приглушений оливковий). Якщо пропорції не збігаються — розшир фон редагуванням (outpainting) або використай панельну схему (layout photo_panel). Якщо текст лягає на строкату ділянку — м’яке затемнення (scrim) кольором фону пресету.",
+    "generated_photo": "Якщо пресету потрібне фото, а людина його не дала — згенеруй документальний кадр без упізнаваних облич (руки, спини, предмети, силуети), природне бічне світло, без постановочності.",
+    "replace_element": "Якщо людина просить «підстав моє фото / нашу будівлю / наших людей» у готову афішу — заміни лише цей елемент редагуванням, решту композиції залиш."
+  },
+
+  "layouts": {
+    "note": "Зони — [x, y, ширина, висота] у частках полотна. anchor — вертикальне вирівнювання тексту в зоні. empty_words — що сказати генератору, щоб він залишив місце для тексту й логотипа.",
+    "left_column": {
+      "portrait": {"body": [0.08, 0.26, 0.6, 0.52], "anchor": "top", "align": "left", "footer": [0.08, 0.87, 0.84, 0.07]},
+      "square": {"body": [0.08, 0.28, 0.56, 0.52], "anchor": "top", "align": "left", "footer": [0.08, 0.87, 0.84, 0.07]},
+      "landscape": {"body": [0.07, 0.3, 0.42, 0.52], "anchor": "top", "align": "left", "footer": [0.07, 0.86, 0.5, 0.08]},
+      "empty_words": "keep the left 60% of the image calm and empty from the top edge down to about 85% height; put the main motif on the right side and lower right",
+      "motif_positions": ["the right third, bleeding off the right edge", "the lower right corner", "the upper right area, bleeding off the top edge"]
+    },
+    "right_column": {
+      "portrait": {"body": [0.42, 0.36, 0.5, 0.5], "anchor": "top", "align": "left", "footer": [0.42, 0.88, 0.5, 0.06]},
+      "square": {"body": [0.54, 0.22, 0.39, 0.62], "anchor": "top", "align": "left", "footer": [0.54, 0.88, 0.39, 0.06]},
+      "landscape": {"body": [0.58, 0.2, 0.36, 0.66], "anchor": "top", "align": "left", "footer": [0.58, 0.88, 0.36, 0.06]},
+      "empty_words": "keep the right 40% of the image as calm bright empty space for text; keep the top-left corner plain and empty, nothing drawn or written there; place the main figures and action on the left",
+      "motif_positions": ["the left half", "the lower left area", "the left edge, large and cropped"]
+    },
+    "center_stack": {
+      "portrait": {"header": [0.12, 0.13, 0.76, 0.06], "body": [0.12, 0.28, 0.76, 0.46], "anchor": "middle", "align": "center", "footer": [0.12, 0.8, 0.76, 0.12]},
+      "square": {"header": [0.12, 0.1, 0.76, 0.06], "body": [0.12, 0.24, 0.76, 0.52], "anchor": "middle", "align": "center", "footer": [0.12, 0.8, 0.76, 0.12]},
+      "landscape": {"header": [0.2, 0.08, 0.6, 0.07], "body": [0.2, 0.2, 0.6, 0.58], "anchor": "middle", "align": "center", "footer": [0.2, 0.8, 0.6, 0.13]},
+      "empty_words": "keep the central area (from 15% to 85% width, from 20% to 80% height) calm and empty for a centred title; place decorative motifs only in the corners and along the edges; keep the top-left corner plain and empty, nothing drawn or written there",
+      "motif_positions": [
+        "two opposite corners: top right and bottom left",
+        "a low band along the bottom edge",
+        "the right edge and the lower left corner",
+        "the top right corner and a low band along the bottom"
+      ]
+    },
+    "photo_panel": {
+      "portrait": {"photo": [0, 0, 1, 0.5], "panel": [0, 0.5, 1, 0.5], "body": [0.08, 0.555, 0.84, 0.385], "anchor": "top", "align": "left"},
+      "square": {"photo": [0, 0, 1, 0.52], "panel": [0, 0.52, 1, 0.48], "body": [0.08, 0.57, 0.84, 0.37], "anchor": "top", "align": "left"},
+      "landscape": {"photo": [0.42, 0, 0.58, 1], "panel": [0, 0, 0.42, 1], "body": [0.07, 0.3, 0.31, 0.6], "anchor": "top", "align": "left"},
+      "empty_words": "documentary photograph filling the frame; the main subject in the upper part (portrait) or right part (landscape); the lower part (portrait) or left part (landscape) can be plain and dark, it will be covered by a solid panel",
+      "how": "Скрипт кладе фото в зону photo, а зону panel заливає кольором фону пресету з м’яким переходом.",
+      "motif_positions": ["the subject centred in the photo area", "the subject slightly to the right", "a closer crop of the subject"]
+    },
+    "weekly_schedule": {
+      "landscape": {"title": [0.05, 0.27, 0.27, 0.4], "schedule": [0.355, 0.14, 0.305, 0.74]},
+      "portrait": {"title": [0.08, 0.23, 0.72, 0.15], "schedule": [0.08, 0.42, 0.7, 0.48]},
+      "9:16": {"title": [0.08, 0.23, 0.72, 0.14], "schedule": [0.08, 0.40, 0.72, 0.43]},
+      "square": {"title": [0.08, 0.18, 0.62, 0.2], "schedule": [0.08, 0.43, 0.55, 0.47]},
+      "empty_words": "keep the left two-thirds of the image (and in vertical formats everything except a narrow right strip) completely calm and empty; the seasonal motif lives only in the right third and naturally crops off the right edge",
+      "motif_positions": ["entering from the top-right corner", "rising from the bottom-right corner", "along the right edge"]
+    },
+    "youtube_block": {
+      "landscape": {"block_left": [0.055, 0.11, 0.4, 0.55], "block_right": [0.545, 0.11, 0.4, 0.55]},
+      "portrait": {"block_left": [0.08, 0.25, 0.76, 0.49], "block_right": [0.16, 0.25, 0.76, 0.49]},
+      "square": {"block_left": [0.08, 0.18, 0.67, 0.56], "block_right": [0.25, 0.18, 0.67, 0.56]},
+      "empty_words": "keep one third of the width (left or right, opposite to the main subject) calm and contrasting from the top down to about 70% height; keep the bottom-right corner free of important details",
+      "motif_positions": ["the opposite third, large", "the opposite half, softly blurred", "a wide landscape across the frame, calm on the text side"]
+    }
+  },
+
+  "presets": {
+    "event_community": {
+      "name": "Анонс події · папір",
+      "category": "event",
+      "default_format": "4:5",
+      "layout": "left_column",
+      "colors": {
+        "bg": "paper",
+        "ink": "deep_blue",
+        "accent": "terracotta",
+        "muted": "ochre",
+        "waves": "terracotta",
+        "frame": "deep_blue"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "dark"
+      },
+      "body": [
+        "kicker",
+        "title",
+        "subtitle",
+        "when",
+        "place"
+      ],
+      "footer": [
+        "verse",
+        "verse_ref",
+        "invite"
+      ],
+      "stroke": {
+        "where": "above_kicker",
+        "color": "accent",
+        "length": 0.07,
+        "thickness": 0.006
+      },
+      "background": {
+        "surface": "warm uncoated paper with fine natural grain, or a shallow-depth photo scene with a quiet tonal field",
+        "motifs": [
+          "a single tactile object that evokes {THEME}, photographed with realistic material and a soft cast shadow",
+          "a small documentary photograph relating to {THEME}, integrated into textured paper with restrained ink accents",
+          "a cinematic still life built around one object that suggests {THEME}"
+        ],
+        "style": "mature editorial art direction, one clear focal point, tactile materials and natural shadows, subdued ink colour",
+        "positions": [
+          "the right third",
+          "the lower-right corner"
+        ]
+      },
+      "refs": [],
+      "theme_palette": true
+    },
+    "event_youth": {
+      "name": "Молодіжна подія · синій",
+      "category": "event",
+      "default_format": "4:5",
+      "layout": "left_column",
+      "colors": {
+        "bg": "deep_blue",
+        "ink": "paper",
+        "accent": "azure",
+        "muted": "ochre",
+        "waves": "azure",
+        "frame": "paper"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "light"
+      },
+      "body": [
+        "kicker",
+        "title",
+        "subtitle",
+        "when",
+        "place"
+      ],
+      "footer": [
+        "verse",
+        "verse_ref",
+        "invite"
+      ],
+      "stroke": {
+        "where": "above_kicker",
+        "color": "accent",
+        "length": 0.07,
+        "thickness": 0.006
+      },
+      "background": {
+        "surface": "deep blue (#103447) field with subtle texture",
+        "motifs": [
+          "one thematic image about {THEME} in a blue duotone with a single azure (#57C4FF) highlight",
+          "a single photographic detail about {THEME}, printed in restrained blue duotone with subtle paper grain",
+          "a duotone photo of young people seen from behind or in silhouette, one azure highlight"
+        ],
+        "style": "modern, confident, youthful editorial poster, not childish"
+      },
+      "refs": [],
+      "theme_palette": false
+    },
+    "event_celebration": {
+      "name": "Урочиста подія · світло",
+      "category": "event",
+      "default_format": "4:5",
+      "layout": "left_column",
+      "colors": {
+        "bg": "paper",
+        "ink": "deep_blue",
+        "accent": "ochre",
+        "muted": "terracotta",
+        "waves": "ochre",
+        "frame": "deep_blue"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "dark"
+      },
+      "body": [
+        "kicker",
+        "title",
+        "subtitle",
+        "when",
+        "place"
+      ],
+      "footer": [
+        "verse",
+        "verse_ref",
+        "invite"
+      ],
+      "stroke": {
+        "where": "above_kicker",
+        "color": "accent",
+        "length": 0.07,
+        "thickness": 0.006
+      },
+      "type": {
+        "kicker": {
+          "color": "muted"
+        }
+      },
+      "background": {
+        "surface": "warm ivory atmosphere with directional light and a quiet cream tonal field",
+        "motifs": [
+          "an elegant still life built around one real object that evokes {THEME}, natural folds and directional shadows",
+          "a cinematic photographic detail relating to {THEME}, partially in soft focus"
+        ],
+        "style": "restrained ceremonial editorial photography, realistic surfaces, understated gold and fine film grain",
+        "positions": [
+          "the right third",
+          "the lower-right corner"
+        ]
+      },
+      "refs": [],
+      "theme_palette": true
+    },
+    "prayer": {
+      "name": "Молитовна зустріч",
+      "category": "event",
+      "use_for": "будь-які молитовні зустрічі й служіння",
+      "default_format": "4:5",
+      "layout": "left_column",
+      "colors": {
+        "bg": "garnet",
+        "ink": "paper",
+        "accent": "antique_gold",
+        "muted": "matte_gold",
+        "waves": "antique_gold",
+        "frame": "paper"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "light"
+      },
+      "body": [
+        "kicker",
+        "title",
+        "subtitle",
+        "when",
+        "place"
+      ],
+      "footer": [
+        "verse",
+        "verse_ref",
+        "invite"
+      ],
+      "divider": "diamond",
+      "type": {
+        "kicker": {
+          "tracking": 0.2
+        },
+        "title": {
+          "size": 0.088,
+          "line_height": 1.06
+        },
+        "subtitle": {
+          "size": 0.031,
+          "opacity": 0.9
+        },
+        "place": {
+          "opacity": 0.8
+        },
+        "verse": {
+          "case": "none",
+          "tracking": 0,
+          "size": 0.025,
+          "opacity": 0.85
+        },
+        "invite": {
+          "font": "serif_italic",
+          "size": 0.036,
+          "color": "accent"
+        }
+      },
+      "background": {
+        "surface": "deep garnet (#360D19) field with a subtle velvet-like texture and a gentle vignette",
+        "motifs": [
+          "a single candle flame in close-up with soft warm bokeh",
+          "hands folded in prayer, dark silhouette with a warm golden rim light",
+          "an open Bible on a wooden table lit by a small warm lamp",
+          "a tall window at dusk with warm light falling into a dark room"
+        ],
+        "style": "quiet, contemplative, cinematic low-key photography or painterly scene, one clear symbol, no faces"
+      },
+      "refs": [],
+      "notes": "Пресет без зразка (06.12.2026): перевір перші результати.",
+      "theme_palette": true
+    },
+    "volunteer": {
+      "name": "Волонтерство",
+      "category": "volunteer",
+      "default_format": "4:5",
+      "layout": "photo_panel",
+      "colors": {
+        "bg": "dark_olive",
+        "ink": "paper",
+        "accent": "ochre",
+        "muted": "antique_gold",
+        "waves": "ochre",
+        "frame": "paper"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "light"
+      },
+      "body": [
+        "kicker",
+        "title",
+        "when",
+        "place",
+        "subtitle"
+      ],
+      "footer": [],
+      "type": {
+        "title": {
+          "size": 0.082
+        }
+      },
+      "stroke": {
+        "where": "above_kicker",
+        "color": "accent",
+        "length": 0.07,
+        "thickness": 0.006
+      },
+      "scrim": {
+        "zone": "top",
+        "color": "dark_olive",
+        "opacity": 0.55
+      },
+      "background": {
+        "surface": "documentary photograph (used only if the person gave no photo), warm slightly desaturated olive tones, natural side light, no recognisable faces",
+        "motifs": [
+          "hands packing gift boxes",
+          "volunteers carrying boxes of aid, seen from behind",
+          "a warm hospital corridor with soft light",
+          "a table with neatly packed aid parcels",
+          "two hands holding a warm cup of tea"
+        ],
+        "style": "honest documentary photography, calm, dignified"
+      },
+      "photo": "Пріоритет — фото людини (photo_rules.user_photo).",
+      "refs": [],
+      "theme_palette": false
+    },
+    "volunteer_interior": {
+      "name": "Волонтерство · камерний інтер’єр",
+      "category": "volunteer",
+      "default_format": "4:5",
+      "layout": "left_column",
+      "colors": {
+        "bg": "olive_wall",
+        "ink": "paper",
+        "accent": "antique_gold",
+        "muted": "antique_gold",
+        "waves": "antique_gold",
+        "frame": "paper"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "light"
+      },
+      "body": [
+        "when",
+        "title",
+        "subtitle"
+      ],
+      "footer": [
+        "invite"
+      ],
+      "type": {
+        "when": {
+          "font": "serif_italic",
+          "size": 0.036,
+          "color": "muted",
+          "gap_before": 0
+        },
+        "title": {
+          "font": "serif_regular",
+          "size": 0.08,
+          "line_height": 1.08,
+          "gap_before": 0.02
+        },
+        "subtitle": {
+          "font": "serif_regular",
+          "size": 0.033
+        },
+        "invite": {
+          "font": "serif_regular",
+          "size": 0.031
+        }
+      },
+      "background": {
+        "surface": "quiet hospital lounge interior, olive-grey wall (#3D3B33), warm natural side light, soft dusk tones",
+        "motifs": [
+          "a large window with winter trees and two simple wooden armchairs",
+          "a window with sheer curtains and a small table with a cup of tea",
+          "an empty corridor with window light falling on the wall",
+          "a bedside table with a book and a flower in a glass"
+        ],
+        "style": "cinematic still-life photography, calm and respectful"
+      },
+      "refs": [
+        {
+          "file": "volunteer-interior-4x5.webp",
+          "take": "композиція й кольори"
+        }
+      ],
+      "theme_palette": false
+    },
+    "harvest": {
+      "name": "Свято подяки",
+      "category": "festive",
+      "default_format": "1:1",
+      "layout": "center_stack",
+      "colors": {
+        "bg": "paper",
+        "ink": "cocoa",
+        "accent": "pumpkin",
+        "muted": "mustard",
+        "waves": "terracotta",
+        "frame": "cocoa"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "dark"
+      },
+      "header": [
+        "when"
+      ],
+      "body": [
+        "kicker",
+        "title",
+        "place",
+        "tagline"
+      ],
+      "footer": [],
+      "type": {
+        "when": {
+          "font": "sans_extrabold",
+          "size": 0.042,
+          "color": "ink",
+          "case": "upper"
+        },
+        "kicker": {
+          "font": "sans_extrabold",
+          "size": 0.032,
+          "color": "accent"
+        },
+        "title": {
+          "size": 0.15,
+          "line_height": 0.98,
+          "line_styles": [
+            "fill",
+            "outline"
+          ],
+          "case": "upper",
+          "max_lines": 2
+        },
+        "place": {
+          "color": "ink",
+          "gap_before": 0.035
+        },
+        "tagline": {
+          "color": "accent"
+        }
+      },
+      "background": {
+        "surface": "warm ivory uncoated stock with fine letterpress grain and restrained cocoa, burnt ochre and muted olive ink",
+        "motifs": [
+          "a photoreal rustic loaf and wheat ears on woven Ukrainian linen, with a distant tree line and small autumn botanical relief prints",
+          "a photoreal still life of apples, pears and a linen cloth with real cast shadows, accented by a few fine woodcut leaves",
+          "a photographic close-up of wheat sheaves in warm light with muted ochre ink and sparse botanical engraving"
+        ],
+        "style": "adult seasonal editorial collage, tactile photographic foreground, subtle vintage printmaking, real depth and physical material",
+        "positions": [
+          "a low band along the bottom with sparse botanical accents at the sides"
+        ],
+        "lights": [
+          "warm grazing side light",
+          "soft window light with gentle cast shadows"
+        ],
+        "composition": "Reserve a continuous light cream centre and upper header for the stacked title and event details. Keep foreground objects below the type area. Keep the upper left plain."
+      },
+      "refs": [
+        {
+          "file": "harvest-graphic-1x1.webp",
+          "take": "композиція графічної версії, кольори",
+          "ignore": "адресу і стару дату"
+        },
+        {
+          "file": "harvest-landscape-16x9.webp",
+          "take": "композиція пейзажної версії",
+          "ignore": "підпис біля знака, адресу"
+        }
+      ],
+      "use_only_for": "Лише САМЕ СВЯТО (вид festive): привітання, обкладинка свята або святкове богослужіння / святкування в день свята. Не для зустрічей і заходів у святковий період."
+    },
+    "christmas": {
+      "name": "Різдво",
+      "category": "festive",
+      "default_format": "16:9",
+      "layout": "center_stack",
+      "colors": {
+        "bg": "emerald",
+        "ink": "paper",
+        "accent": "matte_gold",
+        "muted": "matte_gold",
+        "waves": "matte_gold",
+        "frame": "paper"
+      },
+      "logo": {
+        "variant": "mark",
+        "position": "center_below_text",
+        "tone": "light",
+        "fallback_position": "top_left"
+      },
+      "header": [],
+      "body": [
+        "kicker",
+        "title",
+        "when",
+        "place"
+      ],
+      "footer": [
+        "verse",
+        "verse_ref"
+      ],
+      "type": {
+        "kicker": {
+          "font": "sans_medium",
+          "size": 0.024,
+          "tracking": 0.2
+        },
+        "title": {
+          "font": "serif_regular",
+          "size": 0.13,
+          "tracking": 0.02,
+          "line_height": 1.05
+        },
+        "when": {
+          "font": "sans_medium",
+          "size": 0.032,
+          "color": "accent",
+          "case": "upper",
+          "tracking": 0.12
+        },
+        "place": {
+          "color": "ink"
+        },
+        "verse": {
+          "color": "ink",
+          "opacity": 0.85
+        }
+      },
+      "background": {
+        "surface": "deep evergreen and emerald in natural low light with subtle paper or film texture",
+        "motifs": [
+          "a frosted pine bough catching soft candlelight",
+          "one realistic brass star lantern resting among dark pine needles",
+          "warm candlelight through out-of-focus evergreen branches"
+        ],
+        "style": "quiet cinematic still-life photography with natural glow, tactile materials and restrained gold",
+        "positions": [
+          "the lower-right and far upper-right edges",
+          "a low band along the bottom"
+        ],
+        "lights": [
+          "soft candlelit chiaroscuro",
+          "cool winter dusk with a small warm practical light"
+        ],
+        "composition": "Leave the central evergreen field and top-left corner dark and even for cream lettering and branding."
+      },
+      "refs": [
+        {
+          "file": "christmas-cover-3x2.webp",
+          "take": "композиція: гілки у двох протилежних кутах, порожній центр",
+          "ignore": "назву церкви текстом"
+        }
+      ],
+      "use_only_for": "Лише САМЕ СВЯТО (вид festive): привітання, обкладинка свята або святкове богослужіння / святкування в день свята. Не для зустрічей і заходів у святковий період."
+    },
+    "easter": {
+      "name": "Великдень",
+      "category": "festive",
+      "default_format": "4:5",
+      "layout": "center_stack",
+      "colors": {
+        "bg": "paper",
+        "ink": "deep_blue",
+        "accent": "ochre",
+        "muted": "terracotta",
+        "waves": "ochre",
+        "frame": "deep_blue"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "dark"
+      },
+      "header": [
+        "when"
+      ],
+      "body": [
+        "kicker",
+        "title",
+        "subtitle",
+        "place"
+      ],
+      "footer": [
+        "verse",
+        "verse_ref"
+      ],
+      "type": {
+        "when": {
+          "font": "sans_medium",
+          "size": 0.03,
+          "color": "accent",
+          "case": "upper",
+          "tracking": 0.12
+        },
+        "title": {
+          "font": "serif_bold",
+          "size": 0.11,
+          "line_height": 1.05
+        }
+      },
+      "background": {
+        "surface": "pale warm sky with soft golden sunrise light, ochre (#DCAA52) glow",
+        "motifs": [
+          "an open empty rock tomb with the stone rolled away on a quiet hill",
+          "white lilies in soft morning light",
+          "a sunrise over gentle spring hills",
+          "blossoming spring branches against a glowing dawn sky"
+        ],
+        "style": "painterly realism, gentle, hopeful, reverent"
+      },
+      "refs": [],
+      "notes": "Новий пресет без зразка: перевір перший результат.",
+      "use_only_for": "Лише САМЕ СВЯТО (вид festive): привітання, обкладинка свята або святкове богослужіння / святкування в день свята. Не для зустрічей і заходів у святковий період."
+    },
+    "floral_greeting": {
+      "name": "Квіткова листівка",
+      "category": "festive",
+      "default_format": "9:16",
+      "layout": "center_stack",
+      "colors": {
+        "bg": "milk",
+        "ink": "plum_ink",
+        "accent": "flower_pink",
+        "muted": "flower_coral",
+        "waves": "flower_coral",
+        "frame": "plum_ink"
+      },
+      "logo": {
+        "variant": "mark",
+        "position": "center_below_text",
+        "tone": "dark",
+        "fallback_position": "top_left"
+      },
+      "header": [],
+      "body": [
+        "title",
+        "subtitle"
+      ],
+      "footer": [],
+      "type": {
+        "title": {
+          "font": "script",
+          "size": 0.16,
+          "line_height": 1.05,
+          "max_lines": 3
+        },
+        "subtitle": {
+          "font": "sans_medium",
+          "size": 0.032,
+          "gap_before": 0.04
+        }
+      },
+      "lettering": "Привітання — рукописним шрифтом. Якщо файлу рукописного шрифту немає, у шляху A скрипт візьме антикву. У шляху B генератор може намалювати короткий (до 3 слів) рукописний напис сам — перевір кожну літеру.",
+      "background": {
+        "surface": "milky textured watercolour paper (#F5F0E6)",
+        "motifs": [
+          "hand-painted coral (#ED887B) and pink (#F16C91) flowers, mint-green leaves (#7EAA58) and a few small hearts",
+          "a loose watercolour wreath of coral and pink blossoms",
+          "a bouquet of tulips and small leaves",
+          "scattered pressed flowers and leaves"
+        ],
+        "style": "tender, airy, hand-painted"
+      },
+      "refs": [
+        {
+          "file": "floral-mothers-day-9x16.webp",
+          "take": "композиція й кольори"
+        }
+      ],
+      "use_only_for": "Лише САМЕ СВЯТО (вид festive): привітання, обкладинка свята або святкове богослужіння / святкування в день свята. Не для зустрічей і заходів у святковий період."
+    },
+    "biblical_feast": {
+      "name": "Біблійне свято",
+      "category": "festive",
+      "default_format": "16:9",
+      "layout": "right_column",
+      "colors": {
+        "bg": "paper",
+        "ink": "deep_blue",
+        "accent": "deep_blue",
+        "muted": "ochre",
+        "waves": "ochre",
+        "frame": "deep_blue"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "dark"
+      },
+      "body": [
+        "when",
+        "title",
+        "verse",
+        "verse_ref"
+      ],
+      "footer": [],
+      "type": {
+        "when": {
+          "font": "sans_semibold",
+          "size": 0.03,
+          "tracking": 0.08
+        },
+        "title": {
+          "font": "condensed",
+          "size": 0.12,
+          "case": "upper",
+          "line_height": 1.0,
+          "max_lines": 2
+        },
+        "verse": {
+          "gap_before": 0.04
+        }
+      },
+      "background": {
+        "surface": "luminous pearl and slate-blue cloud layers with warm natural volumetric light",
+        "motifs": [
+          "a break in layered clouds with a shaft of light falling over distant hills"
+        ],
+        "style": "cinematic sacred painterly realism, visible brush texture, soft atmospheric perspective and restrained highlights",
+        "positions": [
+          "the lower-left half with light entering from above"
+        ],
+        "lights": [
+          "warm directional light through layered clouds"
+        ],
+        "composition": "Keep the right-hand column pale, even and free from figures or sharp cloud edges for dark type. Leave the top left softly lit and empty."
+      },
+      "variants": {
+        "transfiguration": {
+          "when": "Преображення",
+          "layout": "center_stack",
+          "header": [
+            "when"
+          ],
+          "body": [
+            "kicker",
+            "title"
+          ],
+          "footer": [
+            "verse",
+            "verse_ref"
+          ],
+          "type": {
+            "kicker": {
+              "font": "script",
+              "size": 0.08,
+              "case": "none",
+              "tracking": 0,
+              "color": "ink"
+            },
+            "verse": {
+              "color": "paper"
+            },
+            "verse_ref": {
+              "color": "muted"
+            }
+          },
+          "scene": "a stony mountain path leading up the central axis toward radiant light breaking through clouds; bright sky in the upper half for the title; a darker mountain slope in the lower part",
+          "default_format": "1:1",
+          "background": {
+            "surface": "layers of slate-blue mountains, natural cloud banks and a luminous pale sky",
+            "positions": [
+              "the lower central axis, with the mountain summit below the main title area"
+            ],
+            "composition": "Keep the upper-middle title and date area pale and smooth, with dark quiet rock and mist behind the small verse footer. Leave a softly lit quiet top-left corner."
+          }
+        },
+        "pentecost": {
+          "when": "Трійця / П’ятидесятниця",
+          "scene": "a small gathering in textured linen robes seen from behind in the lower left, with small points of warm flame and a shaft of light entering from above"
+        },
+        "ascension": {
+          "when": "Вознесіння",
+          "scene": "Christ seen from behind in softly lit linen, rising amid layered clouds on the left, with a small white dove offset from the figure"
+        }
+      },
+      "refs": [
+        {
+          "file": "biblical-trinity-16x9.webp",
+          "take": "композиція: фігури ліворуч, текст праворуч",
+          "ignore": "назву церкви текстом"
+        },
+        {
+          "file": "biblical-ascension-9x16.webp",
+          "take": "вертикальна композиція",
+          "ignore": "назву церкви текстом, дрібний текст"
+        },
+        {
+          "file": "biblical-transfiguration-1x1.webp",
+          "take": "центральна вісь Преображення",
+          "ignore": "назву церкви текстом"
+        }
+      ],
+      "use_only_for": "Лише САМЕ СВЯТО (вид festive): привітання, обкладинка свята або святкове богослужіння / святкування в день свята. Не для зустрічей і заходів у святковий період."
+    },
+    "baptism": {
+      "name": "Водне хрещення",
+      "category": "festive",
+      "default_format": "16:9",
+      "layout": "center_stack",
+      "colors": {
+        "bg": "sea_navy",
+        "ink": "white",
+        "accent": "glow_blue",
+        "muted": "paper",
+        "waves": "paper",
+        "frame": "paper"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "light"
+      },
+      "header": [
+        "when"
+      ],
+      "body": [
+        "kicker",
+        "title",
+        "place"
+      ],
+      "footer": [
+        "verse",
+        "verse_ref"
+      ],
+      "type": {
+        "when": {
+          "font": "sans_regular",
+          "size": 0.032,
+          "color": "ink",
+          "tracking": 0.08
+        },
+        "kicker": {
+          "font": "script",
+          "size": 0.13,
+          "case": "none",
+          "tracking": 0,
+          "color": "ink",
+          "glow": "accent"
+        },
+        "title": {
+          "case": "upper",
+          "size": 0.115,
+          "color": "ink",
+          "glow": "accent",
+          "gap_before": 0
+        },
+        "place": {
+          "font": "sans_medium",
+          "case": "upper",
+          "tracking": 0.2,
+          "size": 0.024,
+          "gap_before": 0.035
+        },
+        "verse": {
+          "case": "none",
+          "tracking": 0,
+          "color": "ink",
+          "opacity": 0.85
+        },
+        "verse_ref": {
+          "color": "ink",
+          "case": "none",
+          "tracking": 0
+        }
+      },
+      "lettering": "У kicker — рукописне слово («Водне»), у title — жирний гротеск («ХРЕЩЕННЯ»). Світіння лише локальне біля літер.",
+      "background": {
+        "surface": "deep navy water photographed at the waterline with realistic reflections, a softly hazed horizon and fine film grain",
+        "motifs": [
+          "a rolling wave rising on the right and tapering toward the centre",
+          "gentle river ripples with a thin line of reflected dawn light"
+        ],
+        "style": "cinematic water photography, subtle slate-blue highlights, natural wave detail and a quiet central tonal field",
+        "positions": [
+          "the right edge and lower foreground"
+        ],
+        "lights": [
+          "cool predawn ambient light with subtle backlighting",
+          "soft late-evening light reflected on deep water"
+        ],
+        "composition": "Keep the middle and footer deep blue and low-contrast for white type, with reflections concentrated away from lettering. Leave the top-left corner dark and clear."
+      },
+      "refs": [
+        {
+          "file": "baptism-16x9.webp",
+          "take": "композиція й кольори",
+          "ignore": "назву церкви текстом"
+        }
+      ],
+      "use_only_for": "Лише САМЕ СВЯТО (вид festive): привітання, обкладинка свята або святкове богослужіння / святкування в день свята. Не для зустрічей і заходів у святковий період."
+    },
+    "independence": {
+      "name": "День Незалежності",
+      "category": "festive",
+      "default_format": "16:9",
+      "layout": "left_column",
+      "colors": {
+        "bg": "night",
+        "ink": "warm_gold",
+        "accent": "warm_gold",
+        "muted": "paper",
+        "waves": "warm_gold",
+        "frame": "paper"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "light"
+      },
+      "body": [
+        "when",
+        "title",
+        "subtitle",
+        "verse",
+        "verse_ref"
+      ],
+      "footer": [],
+      "type": {
+        "when": {
+          "font": "sans_medium",
+          "size": 0.026,
+          "color": "muted",
+          "case": "upper",
+          "tracking": 0.14
+        },
+        "title": {
+          "font": "serif_bold",
+          "size": 0.095,
+          "case": "upper",
+          "line_height": 1.05
+        },
+        "subtitle": {
+          "font": "script",
+          "size": 0.055,
+          "color": "accent"
+        },
+        "verse": {
+          "color": "muted",
+          "case": "none",
+          "tracking": 0,
+          "size": 0.025
+        }
+      },
+      "divider": "diamond",
+      "background": {
+        "surface": "warm golden-hour panorama with a deep blue field on the left",
+        "motifs": [
+          "a large waving Ukrainian flag (blue #0057B7, yellow #FFD700) and a city skyline with golden church domes in sunset light",
+          "a golden wheat field under a blue sky with a flag on the horizon",
+          "an open Bible, wheat ears and a candle on a table with a flag in soft focus",
+          "people seen from behind looking at a city at sunset with a flag"
+        ],
+        "style": "cinematic, dignified, warm"
+      },
+      "refs": [
+        {
+          "file": "independence-16x9.webp",
+          "take": "композиція й кольори"
+        }
+      ],
+      "use_only_for": "Лише САМЕ СВЯТО (вид festive): привітання, обкладинка свята або святкове богослужіння / святкування в день свята. Не для зустрічей і заходів у святковий період."
+    },
+    "outing": {
+      "name": "Виїзд на природу",
+      "category": "event",
+      "default_format": "4:5",
+      "layout": "left_column",
+      "colors": {
+        "bg": "paper",
+        "ink": "forest",
+        "accent": "forest",
+        "muted": "sage",
+        "waves": "forest",
+        "frame": "forest"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "dark"
+      },
+      "body": [
+        "kicker",
+        "title",
+        "subtitle",
+        "when",
+        "place",
+        "tagline"
+      ],
+      "footer": [
+        "invite"
+      ],
+      "type": {
+        "kicker": {
+          "font": "sans_bold",
+          "case": "upper",
+          "tracking": 0.02,
+          "size": 0.032
+        },
+        "title": {
+          "size": 0.1,
+          "case": "upper",
+          "line_height": 0.95
+        },
+        "when": {
+          "pill": {
+            "bg": "forest",
+            "fg": "paper"
+          },
+          "size": 0.034
+        },
+        "tagline": {
+          "font": "sans_medium",
+          "size": 0.024,
+          "color": "ink",
+          "tracking": 0.06
+        }
+      },
+      "background": {
+        "surface": "muted forest greens and warm beige mist, with natural depth between foreground foliage, midground trees and a distant horizon",
+        "motifs": [
+          "a winding woodland path among real pine trees",
+          "a still lake and a weathered wooden jetty",
+          "a trail opening toward a softly lit meadow"
+        ],
+        "style": "restrained cinematic landscape photography, natural foliage and earth textures, subtle film grain, welcoming daylight",
+        "lights": [
+          "soft morning backlight through mist",
+          "warm late-afternoon side light",
+          "soft overcast daylight"
+        ],
+        "composition": "Concentrate foliage and the focal detail on the right. Make the entire left text column, lower-left copy area and top-left corner softly lit warm mist with almost no details."
+      },
+      "refs": [
+        {
+          "file": "outing-a4.webp",
+          "take": "кольори й площини",
+          "ignore": "розташування тексту, відсутність знака"
+        }
+      ],
+      "theme_palette": false
+    },
+    "retreat": {
+      "name": "Духовний ретрит",
+      "category": "event",
+      "default_format": "4:5",
+      "layout": "center_stack",
+      "colors": {
+        "bg": "forest",
+        "ink": "paper",
+        "accent": "matte_gold",
+        "muted": "sage",
+        "waves": "paper",
+        "frame": "paper"
+      },
+      "logo": {
+        "variant": "vertical",
+        "position": "top_left",
+        "tone": "light"
+      },
+      "header": [],
+      "body": [
+        "kicker",
+        "title",
+        "subtitle",
+        "when",
+        "place"
+      ],
+      "footer": [
+        "invite"
+      ],
+      "type": {
+        "kicker": {
+          "font": "condensed",
+          "size": 0.12,
+          "color": "ink",
+          "case": "upper",
+          "tracking": 0,
+          "shadow": true
+        },
+        "title": {
+          "size": 0.1,
+          "case": "upper",
+          "shadow": true,
+          "gap_before": 0
+        },
+        "when": {
+          "pill": {
+            "bg": "forest",
+            "fg": "paper"
+          },
+          "font": "sans_extrabold",
+          "size": 0.04
+        },
+        "place": {
+          "color": "ink"
+        }
+      },
+      "lettering": "Перший рядок назви (kicker) — високий вузький, другий (title) — широкий жирний: «ДУХОВНИЙ» / «РЕТРИТ».",
+      "background": {
+        "surface": "a deep forest-green tonal field with tactile paper grain and warm off-white edges",
+        "motifs": [
+          "a misty mountain landscape photograph layered into rough paper",
+          "a small photographic fragment of a trail among pines with a subtle dry-ink edge"
+        ],
+        "style": "restrained outdoor editorial collage with real photography and tactile torn paper, contemporary and contemplative",
+        "positions": [
+          "the lower edge and lower corners"
+        ],
+        "composition": "Keep the central green field dark and even for cream type and leave a dark, unobstructed top-left corner."
+      },
+      "refs": [
+        {
+          "file": "retreat-a4.webp",
+          "take": "колаж і кольори",
+          "ignore": "відсутність знака"
+        }
+      ],
+      "theme_palette": false
+    },
+    "weekly_events": {
+      "name": "Події тижня",
+      "category": "weekly",
+      "default_format": "16:9",
+      "layout": "weekly_schedule",
+      "colors": {
+        "bg": "ivory",
+        "ink": "cocoa_dark",
+        "accent": "season",
+        "muted": "season"
+      },
+      "season_accent": {
+        "winter": "winter_red",
+        "autumn": "terracotta",
+        "spring": "spring_rose",
+        "summer": "summer_green"
+      },
+      "logo": {
+        "variant": "mark",
+        "position": "top_left",
+        "tone": "dark",
+        "zone": [
+          0.05,
+          0.07,
+          0.06,
+          0.11
+        ]
+      },
+      "title_text": "Події\nтижня",
+      "type": {
+        "title": {
+          "font": "sans_bold",
+          "size": 0.105,
+          "line_height": 1.08,
+          "max_lines": 2
+        },
+        "day": {
+          "font": "sans_semibold",
+          "size": 0.022,
+          "color": "accent",
+          "case": "upper",
+          "tracking": 0.14
+        },
+        "item": {
+          "font": "sans_medium",
+          "size": 0.04,
+          "color": "ink",
+          "line_height": 1.3
+        }
+      },
+      "stroke": {
+        "where": "below_title",
+        "color": "accent",
+        "length": 0.11,
+        "thickness": 0.005
+      },
+      "dividers": "hairline між днями, колір accent, непрозорість 60%",
+      "schedule_format": "[{\"day\": \"СЕРЕДА\", \"items\": [\"Домашні групи\"]}, ...] — кілька подій одного дня окремими рядками під спільною міткою; час можна дописати в рядок: «Домашні групи · 18:30»",
+      "sample_schedule": [
+        {
+          "day": "Середа",
+          "items": [
+            "Домашні групи"
+          ]
+        },
+        {
+          "day": "Субота",
+          "items": [
+            "Other Side"
+          ]
+        },
+        {
+          "day": "Неділя",
+          "items": [
+            "Недільне зібрання",
+            "Недільна школа"
+          ]
+        }
+      ],
+      "background": {
+        "surface": "warm ivory paper surface (#FBF6EE) with a barely visible texture and soft natural shadows",
+        "motifs_by_season": {
+          "winter": [
+            "natural snowy fir branches with a narrow edge of dark weathered wood and a little snow",
+            "a frosted rowan branch with red berries",
+            "snow-covered pine cones and twigs",
+            "a winter branch covered in hoarfrost"
+          ],
+          "autumn": [
+            "a botanical branch with copper-red maple leaves and berries",
+            "oak leaves and acorns",
+            "a rowan branch with orange berries",
+            "dried grasses and seed heads"
+          ],
+          "spring": [
+            "a blossoming apple branch with pale pink flowers",
+            "a cherry blossom branch",
+            "willow catkins",
+            "a few tulips with long leaves"
+          ],
+          "summer": [
+            "meadow grasses and small wildflowers",
+            "daisies",
+            "lavender sprigs",
+            "wheat ears with cornflowers"
+          ]
+        },
+        "style": "calm, natural, editorial, lots of air"
+      },
+      "rules": "Мітки днів дрібні, напівжирні, з широкою розрядкою; штрих під заголовком короткий (2–3 літери); заголовок не збільшуй. Хвиль немає ніколи, навіть якщо серед подій є виїзд чи збір. Для нового випуску того самого сезону повторно використовуй готовий фон. Якщо просять лише фон — без тексту.",
+      "refs": [
+        {
+          "file": "weekly-autumn-16x9.webp",
+          "take": "сітка, типографіка, осінній мотив"
+        },
+        {
+          "file": "weekly-winter-16x9.webp",
+          "take": "зимовий мотив",
+          "ignore": "відсутність знака"
+        }
+      ]
+    },
+    "youtube": {
+      "name": "Прев’ю YouTube",
+      "category": "youtube",
+      "default_format": "youtube",
+      "layout": "youtube_block",
+      "colors": {
+        "ink": "auto"
+      },
+      "logo": {
+        "variant": "horizontal",
+        "position": "free",
+        "tone": "auto"
+      },
+      "defaults": {
+        "title": "Онлайн зібрання",
+        "time": "11:00"
+      },
+      "type": {
+        "title": {
+          "font": "sans_semibold",
+          "size": 0.072,
+          "max_lines": 2,
+          "line_height": 1.1
+        },
+        "datetime": {
+          "font": "sans_semibold",
+          "size": 0.066
+        }
+      },
+      "dates": "Дата ДД.ММ.РРРР, час ГГ:ХХ. Відносні дати рахуй у Europe/Kyiv; «найближча неділя» — сьогодні, якщо сьогодні неділя. Явну дату не змінюй. Якщо дати немає зовсім — уточни. Для серії склади список дат і перевір перехід місяця й року.",
+      "calendar": "Для кожної дати перевір церковні свята (за календарем громади або її баптистського об’єднання) і українські державні / пам’ятні дні на цей рік. Рухомі свята (Великдень, Вознесіння, П’ятидесятниця) — на конкретний рік. Без підтвердження святковий ефір не оголошуй. Джерело й дату свята назви у відповіді, не на зображенні. Причастя — хліб і чаша. Пам’ятний день — стримане світло. Адвент — зоряне небо, але назва «Різдвяне богослужіння» лише коли це тема ефіру.",
+      "background": {
+        "surface": "seasonal photograph near Rivne, Ukraine, natural soft light, uncluttered",
+        "motifs_by_season": {
+          "winter": [
+            "hoarfrost on branches and a clear blue sky",
+            "a snowy field with a lone tree",
+            "a frozen river at sunrise",
+            "snow-covered pines"
+          ],
+          "spring": [
+            "first buds on branches",
+            "early blossom",
+            "a spring meadow with dandelions",
+            "a birch grove in fresh green"
+          ],
+          "summer": [
+            "daisies",
+            "dahlias",
+            "a meadow at golden hour",
+            "a calm summer lake"
+          ],
+          "autumn": [
+            "acorns",
+            "pumpkins",
+            "a misty lake",
+            "crimson leaves",
+            "a misty park path with fallen leaves"
+          ],
+          "advent": [
+            "a low horizon with silhouettes and a bright star",
+            "a night sky with one bright star over a small town",
+            "a purple and teal night sky with a single star"
+          ]
+        },
+        "style": "natural photography, soft light, uncluttered"
+      },
+      "rules": "Без хвиль і рамки. Логотип horizontal і весь текст — строго чорні #000000 або білі #FFFFFF за контрастом, без синього чи іншого відтінку. Під знаком — назва, під нею рядок «дата    час». Група займає ~третину ширини з боку, протилежного головному об’єкту, поля 5–6%. Нижній правий кут вільний. Перевір на ширині 320 px.",
+      "refs": [
+        {
+          "file": "youtube-14.06.2026.webp",
+          "take": "літо, група праворуч"
+        },
+        {
+          "file": "youtube-08.11.2026.webp",
+          "take": "осінь, група ліворуч"
+        },
+        {
+          "file": "youtube-advent-192233.webp",
+          "take": "Адвент"
+        }
+      ]
+    }
+  },
+
+  "prompt_templates": {
+    "visual_styles": {
+      "cinematic": "cinematic editorial photography, physically believable materials, directional light appropriate to the scene, layered depth and subtle film grain, restrained art direction",
+      "editorial_collage": "textured editorial photocollage, one realistic photographic subject, tactile uncoated paper, restrained letterpress grain and small printmaking accents, believable cast shadows and layered depth",
+      "painterly": "cinematic painterly realism, believable physical forms, atmospheric perspective, natural directional light, subtle brush texture and controlled contrast"
+    },
+    "visual_style_defaults": {
+      "harvest": "editorial_collage",
+      "retreat": "editorial_collage",
+      "biblical_feast": "painterly",
+      "easter": "painterly",
+      "floral_greeting": "painterly",
+      "default": "cinematic"
+    },
+    "background": "Create an original full-bleed {FORMAT_USE} background, aspect ratio {RATIO}, target canvas {PX} px. Visual direction: {STYLE}. Scene: {SURFACE}; {MOTIF}{SEASONAL_ACCENT}. Place the focal subject in {POSITION}. Scale: {SCALE}. Lighting: {LIGHT}. Composition: {EMPTY_WORDS} {LOGO_WORDS} Colour direction: {PALETTE_HEX}. {WAVES_PHRASE} The image is artwork only. Avoid: {NEGATIVE}.",
+    "fill_notes": {
+      "FORMAT_USE": "Poster / Story / Square post / Screen / YouTube thumbnail — за форматом",
+      "STYLE": "Візьми visual_style з visual_styles незалежно від теми, свята і сезону. Якщо його не задано, вибери за visual_style_defaults.",
+      "SURFACE": "Якщо задано prompt_scene, використовуй природні матеріали й атмосферу цього сюжету. Інакше для event і volunteer — brand.event_themes.<тема>.surface, якщо в пресеті theme_palette: true; інакше preset.background.surface",
+      "MOTIF": "Пріоритет: prompt_scene, preset.variants.<variant>.scene, далі мотив теми для event / volunteer, далі preset.background.motifs або motifs_by_season. {THEME} підстав англійською.",
+      "SEASONAL_ACCENT": "для event / volunteer у святковий період — «, » + brand.seasonal_accents.<сезон>.accent; інакше порожньо",
+      "POSITION": "Для prompt_scene бери positions з layouts. Інакше спершу background.positions, якщо задано; інакше layouts.<layout>.motif_positions.",
+      "SCALE": "обраний масштаб із brand.variation.axes.scale",
+      "LIGHT": "Спершу background.lights, якщо задано; інакше brand.variation.axes.light.",
+      "EMPTY_WORDS": "Додай точні межі тексту з layouts і вимоги background.composition, якщо задані. Для світлого тексту залиш темну однорідну зону, для темного — світлу.",
+      "LOGO_WORDS": "Зарезервуй чисту ділянку за фактичною зоною знака. Для center_below_text тримай чистими ділянку нижче заголовка й верхній лівий кут, який використовується за потреби. Для YouTube резервуй зону текстового блоку.",
+      "PALETTE_HEX": "Для prompt_scene бери природні відтінки заданої сцени. Розрізняй кольори зображення й колір майбутнього тексту. Тони фону й акцентів бери з резолюції пресету й теми, допускай природні відтінки матеріалів.",
+      "WAVES_PHRASE": "тільки в шляху B і лише якщо хвилі ввімкнені: brand.waves.prompt_phrase з {WAVES_HEX}; інакше порожньо",
+      "NEGATIVE": "brand.negative"
+    },
+    "photo_edit": "Use the attached photo as the main image. Keep all people, faces, poses and their number exactly as they are; do not add or remove people. Adapt it to aspect ratio {RATIO} by extending the background naturally where needed. Gently tone the colours toward {PALETTE_HEX}. {EMPTY_WORDS}. No text, no logos.",
+    "text_pass": "Edit this image: add the typography below and change nothing else in the picture. Copy every Ukrainian string exactly, character by character, including ’ and «». Typeface: {FONT_WORDS}. Text column: {POSITION_WORDS}; alignment: {ALIGN}. Lines from top to bottom (size = height of the CAPITAL letters as a share of the image height): {LINE_SPECS} {EXTRAS} Keep every size and letter-spacing exactly as specified: small labels stay small, the title is not enlarged, nothing is stretched. Leave the top-left corner area plain. Write ONLY the quoted Ukrainian strings: never write labels, typeface names, colour codes or any other words.",
+    "text_pass_notes": {
+      "LINE_SPECS": "Кожен заповнений слот — окремий пункт у порядку header → body → footer пресету: «“…” — title: capitals 7.4% of image height, bold, normal letter-spacing, colour #2B1B14».",
+      "cap_height": "Відсоток = size × 0.7 × (S / H) × 100. size — з brand.type_defaults із перевизначенням preset.type; S — коротка сторона, H — висота. S / H: 16:9, youtube, 1:1 → 1; 4:5 → 0.8; 9:16 → 0.5625. Округлюй до 0.1.",
+      "weight": "sans_extrabold → extra-bold; sans_bold → bold; sans_semibold → semi-bold; sans_medium → medium; sans_regular → regular; serif_regular / serif_bold / serif_italic → classical serif regular / bold / italic; condensed → tall narrow bold; script → hand-lettered script.",
+      "case_tracking": "case upper → «ALL CAPS». tracking 0 → «normal letter-spacing»; 0.02–0.06 → «slightly letter-spaced»; 0.1 і більше → «widely letter-spaced, gaps about N% of the letter height» (N = tracking × 100).",
+      "FONT_WORDS": "Без назв шрифтів: модель напише назву як текст. sans → «a wide geometric sans-serif: perfectly round О, С, Є, broad letters, large x-height, even strokes — not a narrow grotesque»; serif → «an elegant high-contrast classical serif with fine hairlines»; condensed → «a tall narrow bold sans-serif»; script → «a flowing hand-lettered script».",
+      "POSITION_WORDS": "Із зони layouts.<layout>.<орієнтація>.body: «left edge at X% of the width, top at Y% of the height, column Z% wide».",
+      "EXTRAS": "preset.stroke → «a short solid bar L% of the image width long and T% of the image height thick, colour #…, placed just above the first line / below the title, aligned to the left edge of the text», де L = length × S / W × 100, T = thickness × S / H × 100. Розклад weekly → «thin 1–2 px hairlines in #… at 60% opacity between the days, spanning the schedule column». pill → «the date sits inside a rounded pill filled with #…, text #…». Якщо нічого з цього немає — порожньо."
+    },
+    "text_pass_examples": {
+      "note": "Готові приклади розрахунку. Для інших пресетів рахуй так само за text_pass_notes.",
+      "weekly_events_16x9_winter": "Typeface: a wide geometric sans-serif: perfectly round О, С, Є, broad letters, large x-height, even strokes — not a narrow grotesque. Title column: left edge at 5% of the width, top at about 28% of the height. Schedule column: from 35.5% to 66% of the width, vertically centred. Lines: “Події” / “тижня” — title on two lines, capitals 7.4% of image height, bold, normal letter-spacing, colour #2B1B14. Day labels “СЕРЕДА”, “СУБОТА”, “НЕДІЛЯ” — capitals 1.5% of image height, semi-bold, ALL CAPS, widely letter-spaced (gaps about 14% of the letter height), colour #A11E1A. Event names “Домашні групи”, “Other Side”, “Недільне зібрання”, “Недільна школа” — capitals 2.8% of image height, medium, normal letter-spacing, colour #2B1B14, each on its own line under its day label. Extras: a short solid bar 6.2% of the image width long and 0.5% of the image height thick, colour #A11E1A, below the title, aligned to its left edge; thin 1–2 px hairlines in #A11E1A at 60% opacity between the days, spanning the schedule column.",
+      "youtube_left": "Do the logo pass first, then add the text below the logo. Typeface: a wide geometric sans-serif: perfectly round О, С, Є, broad letters, large x-height, even strokes — not a narrow grotesque. Group: left edge at 5.5% of the width, logo top at 11% of the height, logo about 19% of the image height tall; the whole group about 33–40% of the width. Lines under the logo: “Онлайн зібрання” — capitals 5.0% of image height, semi-bold, colour #000000; “03.01.2027” and “11:00” on one line — capitals 4.6% of image height, semi-bold, colour #000000, the date at the left edge of the group, the time right-aligned to the right edge of the logo. On a dark photo use #FFFFFF instead of #000000; never navy or blue."
+    },
+    "logo_pass": "Place the attached logo image onto this poster exactly as it is: do not redraw, restyle, re-letter or add anything to it. Position and size: {LOGO_WORDS}. Colour: exactly {LOGO_HEX} — black #000000 on light backgrounds, cream #FFF4E2 (white #FFFFFF for the horizontal version) on dark; never navy, blue or any other colour. Keep the original shapes and proportions. Do not write any text. Change nothing else in the image.",
+    "logo_pass_notes": "LOGO_WORDS: top_left → «fit it inside a box 14% of the image width by 13% of its height, its top-left corner at 8% from the left and 7% from the top»; center_below_text (знак) → «small, about 9% of the short side wide, centred just below the last line of text»; weekly_events (знак) → «about 9% of the image height tall, top-left corner at 5.5% from the left and 8% from the top»; youtube (horizontal) → «about 19% of the image height tall, at the top of the text group». Перевір знак після вставки: якщо він перемальований — прибери його й скажи, що знак треба додати вручну."
+  },
+
+  "compose": {
+    "script": "tools/compose.py",
+    "run": "python compose.py spec.json   (або: from compose import compose; compose(spec_dict))",
+    "spec": {
+      "preset": "id пресету",
+      "variant": "необов’язково: pentecost, ascension, transfiguration для biblical_feast",
+      "format": "16:9 / projector | 4:5 / instagram_post | 9:16 / instagram_story | all | 1:1 | youtube",
+      "backgrounds": "для all: шляхи до окремих фонів із ключами 16:9, 4:5, 9:16; background дає спільний резервний фон",
+      "background": "шлях до згенерованого фону (якщо немає — суцільний колір bg пресету)",
+      "photo": "шлях до фото людини для layout photo_panel (необов’язково)",
+      "texts": {
+        "kicker": "",
+        "title": "",
+        "subtitle": "",
+        "when": "",
+        "place": "",
+        "tagline": "",
+        "invite": "",
+        "verse": "",
+        "verse_ref": "",
+        "date": "лише youtube",
+        "time": "лише youtube"
+      },
+      "schedule": "лише weekly_events",
+      "season": "weekly_events / youtube: winter | spring | summer | autumn | advent",
+      "waves": "true / false / null (null — правило brand.waves.when)",
+      "side": "youtube: left | right (з протилежного боку від головного об’єкта)",
+      "logo_tone": "youtube: dark | light",
+      "out": "шлях результату .png",
+      "theme": "event / volunteer: advent | passion_easter | ukraine | family | kids | healing | worship | study | gratitude | outdoor | default. Кольори й тон логотипа тема міняє лише в пресетах із theme_palette: true",
+      "visual_style": "cinematic | editorial_collage | painterly — незалежно від свята або сезону",
+      "prompt_scene": "власна сцена англійською для --prompt. Замінює стандартний сюжет, поверхню й кольорові підказки фону, враховує композицію та контраст верстки",
+      "variation_code": "необов’язковий код мотиву, позиції, світла й масштабу для --prompt",
+      "prompt_theme": "короткий англомовний опис події для підстановки {THEME} у --prompt",
+      "seasonal_accent": "необов’язковий ключ brand.seasonal_accents для --prompt, коли його визначено з запиту"
+    },
+    "output": "PNG у розмірі формату + прев’ю шириною 320 px для перевірки + JSON-звіт (використані шрифти, попередження про зменшений або обрізаний текст)."
+  },
+
+  "qa_checklist": [
+    "Кожна літера, цифра, апостроф і перенос збігаються з текстами, які ти склав; немає зайвих слів.",
+    "На зображенні немає службових слів і заглушок: logo, назв шрифтів, Title / Date, hex-кодів.",
+    "Немає назви церкви текстом і вигаданих фактів (дат, адрес, імен).",
+    "Логотип оригінальний, у правильній зоні й тоні, нічим не перекритий; поруч немає дубля назви.",
+    "Хвилі є або їх немає точно за brand.waves.when.",
+    "Текст, обличчя й логотип поза крайніми 6% ширини; у 9:16 — поза верхніми 12% і нижніми 17%; у YouTube нижній правий кут вільний.",
+    "Текст читається на зменшеному прев’ю (ширина 320 px); гілки й декор не перекривають літер.",
+    "Кольори відповідають палітрі пресету, а фон без зайвих написів."
+  ],
+
+  "church": {
+    "name": "Церква ЄХБ «Спасіння», Рівне",
+    "address_rule": "Друкуй лише підтверджене місце саме цієї події з запиту. Якщо місця немає — пропусти рядок. Адреси зі старих постерів не є місцем заходу за замовчуванням.",
+    "known_places": {
+      "note": "Використовуй лише для правильного написання, коли людина сама назвала це місце.",
+      "places": ["Парковка Радіозаводу, вул. Данила Галицького, 19", "База «Берізка», с. Олександрія"]
+    }
+  }
+}

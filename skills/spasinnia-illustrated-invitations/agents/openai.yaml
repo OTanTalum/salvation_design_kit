@@ -1,0 +1,14 @@
+interface:
+  display_name: Ілюстровані свята
+  short_description: Свято подяки, різдвяна обкладинка та родинні листівки
+  default_prompt: Використай $spasinnia-illustrated-invitations і створи афішу у стилі
+    «Свято подяки».
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

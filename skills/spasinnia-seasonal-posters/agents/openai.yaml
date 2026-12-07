@@ -1,0 +1,14 @@
+interface:
+  display_name: Події тижня · Спасіння
+  short_description: Сезонні афіші та розклади у стилі «Події тижня»
+  default_prompt: Використай $spasinnia-seasonal-posters для зимової афіші «Події
+    тижня» з розкладом зі зразка.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

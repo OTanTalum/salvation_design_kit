@@ -1,0 +1,14 @@
+interface:
+  display_name: Виїзди та ретрити
+  short_description: Церковні виїзди на природу та молодіжні духовні ретрити
+  default_prompt: Використай $spasinnia-community-outings і створи афішу у стилі «Церковний
+    виїзд на природу».
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

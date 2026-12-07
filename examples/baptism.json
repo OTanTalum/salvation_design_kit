@@ -1,0 +1,12 @@
+{
+  "preset": "baptism",
+  "format": "all",
+  "visual_style": "cinematic",
+  "variation_code": "1-1-1-2",
+  "prompt_scene": "The River Jordan at dawn, photographed just above the waterline with a natural 35 mm perspective. Fine irregular ripples in the foreground, a low riverbank with sparse reeds on the right, and distant hills fading into pale morning mist. One cloud opening casts soft amber side light from the upper right, reflected in short broken streaks over slate-blue water. A small white dove is in natural flight, with a clear silhouette separated from the clouds and frame edges. Keep shadow detail and subtle film grain. Use natural reflections, soft transitions between the three layers, and restrained colour. Keep the scene quiet and reverent. Avoid storm clouds, hard sunbeams, neon glow, plastic textures and fantasy effects.",
+  "texts": {
+    "title": "Хрещення Господнє"
+  },
+  "background": "examples/jordan-reference.png",
+  "out": "baptism-test.png"
+}

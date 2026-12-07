@@ -1,0 +1,50 @@
+# Афіші «Спасіння» · коротка API-шпаргалка
+
+## Швидкий старт
+
+У чаті можна написати «Хрещення Господнє. Зроби всі три формати. Кінематографічний стиль. Йордан на світанку».
+
+Для локального запуску відкрий розпакований пакунок у терміналі. Скрипту потрібні Python 3 і Pillow. Створи `spec.json`.
+
+```json
+{
+  "preset": "baptism",
+  "format": "all",
+  "visual_style": "cinematic",
+  "prompt_scene": "the River Jordan at dawn, slight mist and golden light over the water",
+  "texts": {
+    "title": "Хрещення Господнє"
+  }
+}
+```
+
+1. Запусти `python tools/compose.py --prompt spec.json`. Команда поверне англомовний промпт і розмір для кожного вибраного формату.
+2. Згенеруй чистий фон за кожним промптом. Для одного формату запиши шлях до PNG у `background`. Для трьох додай до `spec.json` таке поле з власними шляхами: `"backgrounds": {"16:9": "projector.png", "4:5": "post.png", "9:16": "story.png"}`.
+3. Запусти `python tools/compose.py spec.json`. Скрипт накладе текст, оригінальний знак і потрібне оформлення та поверне шляхи до PNG і прев’ю шириною 320 px.
+
+| `format` | Призначення | Точний розмір |
+|---|---|---|
+| `projector` або `16:9` | Проєктор | 1920 × 1080 |
+| `instagram_post` або `4:5` | Допис Instagram | 1080 × 1350 |
+| `instagram_story` або `9:16` | Instagram Stories | 1080 × 1920 |
+| `all` | Три формати вище | Три окремі PNG |
+| `youtube` | Прев’ю YouTube | 1280 × 720 |
+
+## Параметри
+
+- `preset` задає макет. Повний перелік є в розділі `presets` файлу `spasinnia-config.json`.
+- `visual_style` задає характер фону. `cinematic` — кінематографічне фото, `editorial_collage` — фактурний фотоколаж, `painterly` — живописний реалізм.
+- `prompt_scene` задає власний сюжет англійською. Приклади сцен і повних промптів є в `PROMPTS.md`. Якщо поле відсутнє, використовується сюжет пресету.
+- `texts` приймає український заголовок `title` і поля відповідного пресету. Для звичайної афіші додавай `when` та `place`, якщо відомі. Для YouTube використовуй `date` і `time`. Для `weekly_events` передай `schedule` окремо, наприклад `[{"day":"Неділя","items":["Зібрання · 11:00"]}]`.
+- `out` задає шлях до фінального PNG. Для `all` скрипт додає суфікси `-16x9`, `-4x5` і `-9x16`.
+- У Python використовуй `build_prompts(spec)` і `compose(spec)` з модуля `tools.compose`. Для одного формату функції повертають словник, для `all` — список словників.
+
+## Який скіл обрати
+
+| Скіл | Для чого | Типові пресети |
+|---|---|---|
+| `spasinnia-seasonal-posters` | Розклад «Події тижня» й сезонні фони | `weekly_events` |
+| `spasinnia-illustrated-invitations` | Святкові обкладинки та привітання | `harvest`, `christmas`, `floral_greeting` |
+| `spasinnia-worship-posters` | Богослужіння, біблійні свята, хрещення | `biblical_feast`, `baptism`, `independence` |
+| `spasinnia-community-outings` | Виїзди, ретрити, волонтерство | `outing`, `retreat`, `volunteer` |
+| `spasinnia-youtube-thumbnails` | Прев’ю й анонси трансляцій | `youtube` |

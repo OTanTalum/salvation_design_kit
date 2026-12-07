@@ -1,0 +1,14 @@
+interface:
+  display_name: Богослужіння й урочисті привітання
+  short_description: Біблійні свята, хрещення та вітання до Дня Незалежності
+  default_prompt: Використай $spasinnia-worship-posters і створи афішу у стилі «Біблійна
+    сцена».
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
