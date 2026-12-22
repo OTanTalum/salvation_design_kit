@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import qrcode
 import zxingcpp
-from PIL import ImageChops, ImageFilter, Image, ImageDraw, ImageFont, ImageOps, PngImagePlugin
+from PIL import ImageFilter, Image, ImageDraw, ImageFont, PngImagePlugin
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 URL = "https://www.instagram.com/salvation_church.rv/"
@@ -107,98 +107,7 @@ def verify(image, url):
     return True
 
 
-def garlands(sheet, margin, caption):
-    """Fit four isolated arches into the free segments of the disk."""
-    paper = Image.new("RGB", sheet.size, "white")
-    paper.paste(sheet, mask=sheet.getchannel("A"))
-    ink = np.min(np.asarray(paper), axis=2) < 204
-    h, width = ink.shape
-    # Trace a white path between staggered tips, even when no row is empty.
-    rows = np.arange(h)[:, None]
-    cuts = [np.zeros(width, dtype=int)]
-    for i in (1, 2, 3):
-        start = int(h*(i/4-.095))
-        stop = int(h*(i/4+.095))
-        cost = ink[start:stop].astype(float)*1e6 + abs(rows[start:stop]-h*i/4)/h
-        links = np.zeros_like(cost, dtype=int)
-        for col in range(1, width):
-            prev = np.pad(cost[:, col-1], 1, constant_values=np.inf)
-            options = np.stack((prev[:-2]+.04, prev[1:-1], prev[2:]+.04))
-            links[:, col] = options.argmin(axis=0)-1
-            cost[:, col] += options.min(axis=0)
-        seam = np.empty(width, dtype=int)
-        seam[-1] = cost[:, -1].argmin()
-        if cost[seam[-1], -1] >= 1e6:
-            raise ValueError("Потрібні чотири гілки з білими проміжками")
-        for col in range(width-1, 0, -1):
-            seam[col-1] = seam[col] + links[seam[col], col]
-        cuts.append(seam+start)
-    cuts.append(np.full(width, h))
-    canvas = Image.new("RGB", (SIZE, SIZE), "white")
-    for k, angle in enumerate((0, 90, 270, 180)):
-        region = (rows >= cuts[k]) & (rows < cuts[k+1])
-        y, x = np.where(ink & region)
-        top = 0
-        isolated = Image.composite(paper, Image.new("RGB", paper.size, "white"),
-                                   Image.fromarray(region))
-        if not x.size:
-            raise ValueError("Порожній ряд")
-        box = (int(x.min()), top+int(y.min()), int(x.max()+1), top+int(y.max()+1))
-        sprig = isolated.crop(box)
-        gap = margin + 6 + (100 if k == 3 and caption else 0)
-        # Constrain every tip by the circular cut and the inner clear zone.
-        dx = x - x.min() - sprig.width/2
-        dy = y.max() - y
-        lo, hi = 0., (2*gap-16)/sprig.width
-        for _ in range(14):
-            scale = (lo+hi)/2
-            if ((dx*scale)**2 + (gap+dy*scale*.76)**2).max() <= (C-44)**2:
-                lo = scale
-            else:
-                hi = scale
-        w, height = int(lo*sprig.width), int(lo*sprig.height)
-        if w < 600:
-            raise ValueError("Згенеруй ширші й нижчі гілки")
-        room = np.sqrt((C-44)**2 - (dx*lo)**2) - gap
-        stretch = np.min(room / (dy+1)) / lo
-        height = int(height * min(1.28, stretch))
-        tile = sprig.resize((w, height), Image.Resampling.LANCZOS)
-        layer = Image.new("RGB", canvas.size, "white")
-        layer.paste(tile, (C-w//2, C-gap-height))
-        canvas = ImageChops.darker(canvas, layer.rotate(angle))
-    return canvas
-
-
-def accents(canvas, margin, caption, rng, ink):
-    """Fill larger pockets between sprigs with small, spaced pigment dots."""
-    small = np.asarray(canvas.resize((512, 512)))
-    occupied = small.min(axis=2) < 223
-    y, x = np.ogrid[:512, :512]
-    dx, dy = abs(x-256), abs(y-256)
-    occupied |= (dx**2 + dy**2 > 243**2) | (np.maximum(dx, dy) <= margin/4)
-    if caption:
-        occupied |= (y >= 256) & (y < 256+margin/4+26) & (dx < 134)
-    draw = ImageDraw.Draw(canvas)
-    warm = (224, 144, 36) if np.any((small[:,:,0]>165) & (small[:,:,2]<90)) else ink
-    for r in (21, 16, 12, 9):
-        for _ in range(3500):
-            a, b = rng.randrange(512), rng.randrange(512)
-            pad = r//4+2
-            if occupied[b,a] or occupied[b-pad:b+pad+1, a-pad:a+pad+1].any():
-                continue
-            color = rng.choice([warm, warm, ink])
-            draw.ellipse((4*a-r,4*b-r,4*a+r,4*b+r), fill=color)
-            occupied[b-pad:b+pad+1, a-pad:a+pad+1] = True
-
-
-def render(source, output, url=URL, label="@salvation_church.rv", strips=False):
-    seed = secrets.randbits(64)
-    rng = random.Random(seed)
-    side = round(SIZE * .92)
-    art = ImageOps.fit(Image.open(source).convert("RGBA"), (side, side))
-    base = Image.new("RGB", (SIZE, SIZE), "white")
-    base.paste(art, ((SIZE-side)//2,)*2, mask=art.getchannel("A"))
-
+def geometry(url):
     qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_H, border=0)
     qr.add_data(url)
     matrix = qr.get_matrix()
@@ -208,31 +117,40 @@ def render(source, output, url=URL, label="@salvation_church.rv", strips=False):
         raise ValueError("Використай коротше посилання")
     half = n * step // 2
     margin = half + 4 * step
-    if strips:
-        base = garlands(Image.open(source).convert("RGBA"), margin, bool(label))
-    elif art.convert("RGB").getcolors(1) is None:
-        # A flat color swatch is supported for palette tests. For a painted
-        # wreath, never cover artwork with the quiet zone or caption.
-        bounds = [(C-margin, C-margin, C+margin, C+margin)]
-        if label:
-            font = ImageFont.truetype(str(ASSETS / "Montserrat-Bold.ttf"), 76)
-            half_label = int(font.getlength(label)/2)+26
-            bounds.append((C-half_label, C+margin, C+half_label, C+margin+99))
-        if any(np.asarray(base.crop(box)).min() < 204 for box in bounds):
-            raise ValueError("Вінок заходить на QR або підпис. Згенеруй чотири гілки для --strips.")
+    return matrix, step, margin
+
+
+def caption_box(label, margin):
+    font = ImageFont.truetype(str(ASSETS / "Montserrat-Bold.ttf"), 76)
+    y = C + margin + 44
+    width = int(font.getlength(label)) // 2 + 26
+    social = label == "@salvation_church.rv"
+    extent = width+32 if social else width
+    if extent**2 + (y+42-C)**2 > (C-32)**2:
+        raise ValueError("Скороти підпис")
+    return font, y, width, social, (C-extent, y-37, C+extent, y+40)
+
+
+def render(source, output, url=URL, label="@salvation_church.rv"):
+    seed = secrets.randbits(64)
+    rng = random.Random(seed)
+    art = Image.open(source).convert("RGBA")
+    if art.width != art.height:
+        raise ValueError("Потрібна одна квадратна ілюстрація")
+    art = art.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+    base = Image.new("RGB", art.size, "white")
+    base.paste(art, mask=art.getchannel("A"))
+
+    matrix, step, margin = geometry(url)
+    half = margin - 4*step
     inks = palette(base)
-    if strips:
-        accents(base, margin, label, rng, inks[1])
     draw = ImageDraw.Draw(base)
-    draw.rounded_rectangle((C-margin, C-margin, C+margin, C+margin), 42, "white")
+    if np.asarray(base.crop((C-margin, C-margin, C+margin, C+margin))).min() < 204:
+        raise ValueError("Згенеруй цілісну рамку повторно з вільним центром за шаблоном")
     if label:
-        font = ImageFont.truetype(str(ASSETS / "Montserrat-Bold.ttf"), 76)
-        y = C + margin + 49
-        width = int(draw.textlength(label, font=font)) // 2 + 26
-        if width**2 + (y+50-C)**2 > (C-32)**2:
-            raise ValueError("Скороти підпис")
-        draw.rounded_rectangle((C-width, y-49, C+width, y+49), 42, "white")
-        social = label == "@salvation_church.rv"
+        font, y, width, social, box = caption_box(label, margin)
+        if np.asarray(base.crop(box)).min() < 204:
+            raise ValueError("Залиш більше місця під підпис у цілісній рамці")
         if social:
             left = C-width-30
             draw.rounded_rectangle((left, y-33, left+66, y+33), 18, outline=inks[0], width=7)
@@ -275,7 +193,6 @@ if __name__ == "__main__":
     parser.add_argument("output")
     parser.add_argument("--url", default=URL)
     parser.add_argument("--label")
-    parser.add_argument("--strips", action="store_true")
     args = parser.parse_args()
     options = {} if args.label is None and args.url == URL else {"label": args.label or ""}
-    render(args.art, args.output, args.url, strips=args.strips, **options)
+    render(args.art, args.output, args.url, **options)

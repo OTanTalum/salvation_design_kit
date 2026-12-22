@@ -4,7 +4,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 import numpy as np
-from sticker import garlands, C, SIZE, URL, render, verify
+from guide import guide
+from sticker import C, SIZE, URL, render, verify
 
 
 class StickerTest(unittest.TestCase):
@@ -15,7 +16,7 @@ class StickerTest(unittest.TestCase):
             seeds, designs = set(), set()
             for color, url in [("#a13515", URL), ("#a13515", URL),
                                ("#3087ad", "https://example.org/")]:
-                Image.new("RGB", (128, 128), color).save(art)
+                guide(url, color=color).save(art)
                 render(art, out, url, "@salvation_church.rv" if url == URL else "")
                 with Image.open(out) as image:
                     self.assertEqual(image.size, (SIZE, SIZE))
@@ -37,14 +38,16 @@ class StickerTest(unittest.TestCase):
             self.assertEqual(len(designs), 3)
 
     def test_clearance(self):
-        sheet = Image.new("RGBA", (600, 400), "white")
-        for y in range(0, 400, 100):
-            ImageDraw.Draw(sheet).ellipse((10, y+5, 590, y+95), fill="green")
-        frame = np.asarray(garlands(sheet, 637, True))
-        y, x = np.where(frame.min(axis=2) < 204)
-        self.assertGreater(len(x), 10000)
-        self.assertGreater(np.maximum(abs(x-C), abs(y-C)).min(), 637)
-        self.assertLess(np.hypot(x-C, y-C).max(), C-32)
-        self.assertTrue((frame[C+637:C+737, C-500:C+500] == 255).all())
-        with self.assertRaises(ValueError):
-            garlands(Image.new("RGBA", sheet.size, "green"), 637, True)
+        with tempfile.TemporaryDirectory() as folder:
+            art = Path(folder) / "art.png"
+            out = Path(folder) / "out.png"
+            for point in ((C, C), (C, C+680)):
+                frame = guide()
+                ImageDraw.Draw(frame).ellipse((*point, point[0]+12, point[1]+12), fill="red")
+                frame.save(art)
+                with self.assertRaises(ValueError):
+                    render(art, out)
+                self.assertFalse(out.exists())
+            Image.new("RGB", (600, 400), "white").save(art)
+            with self.assertRaises(ValueError):
+                render(art, out)
