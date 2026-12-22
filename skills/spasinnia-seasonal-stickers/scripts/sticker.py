@@ -1,5 +1,6 @@
-"""Compose a circular sticker from a square seasonal wreath."""
+"""Compose a circular sticker from a single square seasonal illustration."""
 import argparse
+import colorsys
 import random
 import secrets
 from pathlib import Path
@@ -7,52 +8,55 @@ from pathlib import Path
 import numpy as np
 import qrcode
 import zxingcpp
-from PIL import ImageFilter, Image, ImageDraw, ImageFont, PngImagePlugin
+from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, PngImagePlugin
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 URL = "https://www.instagram.com/salvation_church.rv/"
+HANDLE = "@salvation_church.rv"
 SIZE = 2048
 C = SIZE // 2
 
 
-def palette(art):
+def resolve_label(url, label):
+    if label is None:
+        return HANDLE if url == URL else ""
+    return label
+
+
+def palette(art, overrides=None):
+    """Return dark, middle and accent pigments with a luminance ceiling."""
+    def shade(rgb, limit):
+        rgb = np.array(rgb, dtype=float)
+        lum = rgb @ [.299, .587, .114]
+        return tuple(map(int, rgb * min(1, limit / max(1, lum))))
+
+    if overrides:
+        colors = [ImageColor.getrgb(code) for code in overrides]
+        if len(colors) != 3 or any(len(rgb) != 3 for rgb in colors):
+            raise ValueError("Вкажи три кольори без прозорості у форматі #RRGGBB")
+        return [shade(rgb, cap) for rgb, cap in zip(colors, (63, 91, 118))]
+
     pixels = np.asarray(art.resize((256, 256)), dtype=float)
     y, x = np.indices(pixels.shape[:2])
     rim = pixels[np.hypot(x-127.5, y-127.5) > 84]
     chroma = np.ptp(rim, axis=1)
-    colors = rim[chroma > max(20, np.percentile(chroma, 75))]
+    colors = rim[chroma >= max(24, np.percentile(chroma, 75))]
     if not len(colors):
-        colors = np.array([[65., 65., 65.]])
-    # Cluster similar pigments by hue, preserving minority accents.
-    import colorsys
-    bins = {}
-    for color in colors:
-        hue = colorsys.rgb_to_hsv(*(color / 255))[0]
-        bins.setdefault(round(hue * 12) % 12, []).append(color)
-    groups = sorted(bins.values(), key=len, reverse=True)
-    inks = []
-    for group in groups[:4]:
-        rgb = np.median(group, axis=0)
-        rgb *= min(165 / rgb.max(), 94 / (rgb @ [0.299, 0.587, 0.114]))
-        inks.append(tuple(map(int, rgb)))
-    # Keep one family of pigments. Prefer fir over olive for mixed foliage.
-    hues = [colorsys.rgb_to_hsv(*(np.array(c)/255))[0] for c in inks]
-    h = hues[0]
-    if sum(len(bins.get(i, [])) for i in (4, 5, 6)) > .08 * len(colors):
-        h = .45
-    if .18 < h < .48:
-        h = min(.52, max([h] + [v for v in hues if .38 < v < .57]))
-        h = max(.405, h)
-    def tone(offset, value):
-        color = np.array(colorsys.hsv_to_rgb((h+offset)%1, .84, value))
-        color *= min(1, 102 / (color @ [.299, .587, .114]))
-        return tuple(map(int, color))
-    if not chroma.max() > 20:
-        return [(32, 42, 46), (82, 92, 96)]
-    return [tone(.016, 71), tone(-.044, 154)]
+        return [(32, 42, 46), (48, 64, 72), (82, 92, 96)]
+    hues = np.array([colorsys.rgb_to_hsv(*(c / 255))[0] for c in colors])
+    hist = np.bincount(np.rint(hues*24).astype(int) % 24, minlength=24)
+    hue = hist.argmax() / 24
+    if .18 < hue < .48 or hist[8:13].sum() > .08 * len(colors):
+        hue = .44
+
+    def tone(offset, value, limit):
+        channels = colorsys.hsv_to_rgb((hue+offset) % 1, .86, value)
+        return shade(channels, limit)
+    return [tone(.04, 78, 62), tone(-.02, 153, 90), tone(.086, 202, 118)]
 
 
 def wash(width, inks, rng):
+    """Mix translucent, irregular pools of colour continuously across modules."""
     gen = np.random.default_rng(rng.getrandbits(64))
 
     def noise(n):
@@ -60,11 +64,13 @@ def wash(width, inks, rng):
         return np.asarray(Image.fromarray(field).resize((width, width),
                                                        Image.Resampling.BICUBIC))
 
-    y, x = np.ogrid[-1:1:complex(width), -1:1:complex(width)]
-    mix = .46 + .22*np.sin(4*x-3*y) + .19*noise(7) + .09*noise(24)
-    pigment = inks[0] + mix.clip(0, 1)[..., None] * np.subtract(inks[1], inks[0])
-    density = .97 + .065*noise(36) + .035*noise(110) + .018*noise(width)
-    return Image.fromarray((pigment * density.clip(.62, 1.15)[..., None]).astype("uint8"))
+    mix = .47 + .24*noise(7) + .15*noise(18) + .07*noise(64)
+    t = np.clip(2*mix, 0, 2)[..., None]
+    pigments = np.array(inks, dtype=np.float32)
+    paint = pigments[0] + t.clip(0, 1) * (pigments[1]-pigments[0])
+    paint += (t-1).clip(0, 1) * (pigments[2]-pigments[1])
+    grain = .95 + .085*noise(44) + .044*noise(148) + .025*noise(width)
+    return Image.fromarray((paint * grain.clip(.68, 1.08)[..., None]).clip(0, 255).astype("uint8"))
 
 
 def painted_code(matrix, step, inks, rng):
@@ -92,7 +98,7 @@ def painted_code(matrix, step, inks, rng):
     # Soften concave junctions as well as the outline of each finder.
     mask = mask.filter(ImageFilter.GaussianBlur(step*.13))
     mask = mask.point(lambda v: max(0, min(255, (v-115)*10)))
-    size //= 2
+    size = (size//4)*2  # even output after supersampling keeps the centre exact
     return wash(size, inks, rng), mask.resize((size, size), Image.Resampling.LANCZOS)
 
 
@@ -107,31 +113,86 @@ def verify(image, url):
     return True
 
 
-def geometry(url):
-    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_H, border=0)
+def geometry(url, version=6):
+    # Version 6 keeps even short URLs at 41 or more modules, so a four-module
+    # quiet zone still fits under the corners of the circle.
+    qr = qrcode.QRCode(version=version, error_correction=qrcode.constants.ERROR_CORRECT_H, border=0)
     qr.add_data(url)
+    qr.make(fit=True)
     matrix = qr.get_matrix()
     n = len(matrix)
-    step = round(540 / n) * 2
+    step = min(round(SIZE * .54 / n), int(SIZE * .55 / n))
     if step < 10:
         raise ValueError("Використай коротше посилання")
-    half = n * step // 2
-    margin = half + 4 * step
-    return matrix, step, margin
+    return matrix, step, n*step//2 + 4*step
 
 
-def caption_box(label, margin, size=76):
+def caption_box(label, margin, size=84):
+    """Measure the full line including the camera symbol and divider."""
     font = ImageFont.truetype(str(ASSETS / "Montserrat-Bold.ttf"), size)
-    y = C + margin + 44
-    width = int(font.getlength(label)) // 2 + 26
-    social = label == "@salvation_church.rv"
-    extent = width+32 if social else width
-    if extent**2 + (y+42-C)**2 > (C-32)**2:
-        raise ValueError("Скороти підпис")
-    return font, y, width, social, (C-extent, y-37, C+extent, y+40)
+    text_width = font.getlength(label)
+    left, top, right, bottom = font.getbbox(label, anchor="lt")
+    icon = round(size * 1.14) if label == HANDLE else 0
+    prefix = icon + 36 if icon else 0
+    height = max(icon, bottom-top)
+    x = round(C-(text_width+prefix)/2)
+    y = C + margin + 6
+    box = (x+min(left, 0)-2, y-2, x+prefix+right+2, y+height+2)
+    return font, (x+prefix, y+(height-bottom+top)//2), (x, y, icon), box
 
 
-def render(source, output, url=URL, label="@salvation_church.rv"):
+def draw_caption(draw, label, layout, ink):
+    font, origin, (x, y, icon), _ = layout
+    if icon:
+        draw.rounded_rectangle((x, y, x+icon, y+icon), icon//4, outline=ink, width=icon//10)
+        gap = icon//4
+        draw.ellipse((x+gap, y+gap, x+icon-gap, y+icon-gap), outline=ink, width=icon//10)
+        draw.ellipse((x+.68*icon, y+.18*icon, x+.81*icon, y+.31*icon), fill=ink)
+        draw.line((x+icon+17, y+5, x+icon+17, y+icon-5), ink, 6)
+    draw.text(origin, label, ink, font, anchor="lt")
+
+
+def fit_matrix(field, label, matrix, target):
+    for step in range(target, 9, -1):
+        width = len(matrix)*step//2*2
+        if width < SIZE*.50:
+            break
+        margin = width//2 + 4*step
+        if field[C-margin:C+margin, C-margin:C+margin].min() < 204:
+            continue
+        if not label:
+            return matrix, step, None
+        for size in (84, 82, 80, 78):
+            caption = caption_box(label, margin, size)
+            l, t, r, b = caption[-1]
+            if max(C-l, r-C)**2 + (b-C)**2 > (C-32)**2:
+                continue
+            if field[t:b, l:r].min() >= 204:
+                return matrix, step, caption
+
+
+def layout(field, url, label):
+    # Keep large modules if possible. A denser matrix can reclaim space
+    # without ever painting over the art or narrowing the four-module border.
+    matrix, step, _ = geometry(url)
+    primary = fit_matrix(field, label, matrix, step)
+    if primary and len(matrix)*primary[1] >= SIZE*.52:
+        return primary
+    if len(matrix) < 49:
+        dense, step, _ = geometry(url, version=8)
+        alternate = fit_matrix(field, label, dense, step)
+        if alternate and (not primary or len(dense)*alternate[1] > len(matrix)*primary[1]):
+            return alternate
+    if primary:
+        return primary
+    raise ValueError("QR або підпис перетинає малюнок. Відсунь мотиви від центру "
+                     "під час нової генерації або скороти довгий підпис.")
+
+
+def render(source, output, url=URL, label=None, inks=None):
+    label = resolve_label(url, label)
+    if not url.strip():
+        raise ValueError("Вкажи адресу для QR")
     seed = secrets.randbits(64)
     rng = random.Random(seed)
     art = Image.open(source).convert("RGBA")
@@ -147,64 +208,40 @@ def render(source, output, url=URL, label="@salvation_church.rv"):
     base = Image.new("RGB", (SIZE, SIZE), "white")
     base.paste(paper.resize((side, side), Image.Resampling.LANCZOS), ((SIZE-side)//2,)*2)
 
-    matrix, target, _ = geometry(url)
-    field = np.asarray(base).min(axis=2)
-    for step in range(target, 9, -1):
-        half = (len(matrix)*step + 1)//2
-        margin = half + 4*step
-        if half < SIZE*.20:
-            break
-        if field[C-margin:C+margin, C-margin:C+margin].min() < 204:
-            continue
-        if not label:
-            break
-        for size in (76, 72, 68, 64):
-            font, y, width, social, box = caption_box(label, margin, size)
-            if np.asarray(base.crop(box)).min() >= 204:
-                break
-        else:
-            continue
-        break
-    else:
-        raise ValueError("Залиш більше місця для QR і підпису")
-    if half < SIZE*.20:
-        raise ValueError("Згенеруй рамку повторно з більшим вільним центром")
-    inks = palette(base)
+    matrix, step, caption = layout(np.asarray(base).min(axis=2), url, label)
+    width = len(matrix)*step//2*2
+    half = width//2
+    inks = palette(base, inks)
     draw = ImageDraw.Draw(base)
-    if label:
-        if social:
-            left = C-width-30
-            draw.rounded_rectangle((left, y-33, left+66, y+33), 18, outline=inks[0], width=7)
-            draw.ellipse((left+16, y-17, left+50, y+17), outline=inks[0], width=6)
-            draw.ellipse((left+47, y-22, left+54, y-15), fill=inks[0])
-            draw.line((left+89, y-32, left+89, y+32), inks[0], 5)
-        draw.text((C+56 if social else C, y), label, inks[0], font, anchor="mm")
+    if caption:
+        draw_caption(draw, label, caption, inks[0])
     draw.ellipse((12, 12, SIZE-13, SIZE-13), outline="#e6e1db", width=4)
     mask = Image.new("L", base.size)
     ImageDraw.Draw(mask).ellipse((0, 0, SIZE-1, SIZE-1), fill=255)
     base.putalpha(mask)
     paint, stencil = painted_code(matrix, step, inks, rng)
-    for scale in (.262, .21, 0):
+    for scale in (.28, .25, .21, 0):
         result = base.copy()
         draw = ImageDraw.Draw(result)
         result.paste(paint, (C-half, C-half), stencil)
         if scale:
             radius = int(half * scale)
             draw.ellipse((C-radius, C-radius, C+radius, C+radius), "white")
-            inset = radius - 12
-            draw.ellipse((C-inset, C-inset, C+inset, C+inset), outline=inks[1], width=3)
             mark = Image.open(ASSETS / "logo-mark-black.png").getchannel("A")
             mark = mark.crop(mark.getbbox())
-            mark.thumbnail((int(radius*1.35), int(radius*1.35)))
+            mark.thumbnail((int(radius*1.43), int(radius*1.43)))
             result.paste(inks[0], (C-mark.width//2, C-mark.height//2,
                                    C-mark.width//2+mark.width, C-mark.height//2+mark.height), mark)
         if verify(result, url):
             meta = PngImagePlugin.PngInfo()
             meta.add_text("seed", str(seed))
-            meta.add_text("qr_width", str(step*len(matrix)))
+            meta.add_text("qr_width", str(width))
+            meta.add_text("module_px", str(step))
+            meta.add_text("caption_width", str(caption[-1][2]-caption[-1][0] if caption else 0))
             meta.add_text("logo_scale", str(scale))
             result.save(output, "PNG", pnginfo=meta, dpi=(300, 300))
-            print(f"seed={seed} logo={scale} styled=True url={url}")
+            print(f"seed={seed} QR={width/SIZE:.1%} logo={scale} "
+                  f"disc={width*scale/SIZE:.1%} quiet={4*step}px url={url}")
             return
     raise ValueError("QR не зчитується. Зміни фон або скороти URL.")
 
@@ -215,6 +252,6 @@ if __name__ == "__main__":
     parser.add_argument("output")
     parser.add_argument("--url", default=URL)
     parser.add_argument("--label")
+    parser.add_argument("--inks", nargs=3, metavar=("DARK", "MID", "ACCENT"))
     args = parser.parse_args()
-    options = {} if args.label is None and args.url == URL else {"label": args.label or ""}
-    render(args.art, args.output, args.url, **options)
+    render(args.art, args.output, args.url, args.label, args.inks)

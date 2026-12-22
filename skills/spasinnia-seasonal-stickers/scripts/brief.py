@@ -1,13 +1,30 @@
-"""Generate a fresh art direction for each illustration."""
+"""Generate a new art direction and, optionally, a matching placement guide."""
+import argparse
 import random
 import secrets
-import sys
 
-seed = secrets.randbits(32)
-rng = random.Random(seed)
-print("seed =", seed)
-print("Типовий стиль за відсутності інших побажань — тепла сімейна листівка, декоративна акварель, природні пропорції, без дитячої мультяшності.")
-print(" ".join(sys.argv[1:]))
-print("Акценти на циферблаті:", rng.sample([1, 3, 5, 7, 9, 11], 3))
-print("Ритм:", rng.choice(["пари", "чергування великого й малого", "групи по три"]))
-print("Напрям:", rng.choice(["за годинниковою стрілкою", "проти годинникової стрілки"]))
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("request", nargs="+")
+    parser.add_argument("--guide", help="Шлях до схеми розміщення PNG")
+    parser.add_argument("--url")
+    parser.add_argument("--label")
+    args = parser.parse_args()
+    seed = secrets.randbits(32)
+    rng = random.Random(seed)
+    print("seed =", seed)
+    print(" ".join(args.request))
+    print("Композиція з цілих мотивів навколо QR. Збережи природні кінчики та проміжки.")
+    print("Порядок трьох різних мотивів зверху, ліворуч, праворуч —",
+          ", ".join(rng.sample(["перший", "другий", "третій"], 3)))
+    print("Ритм середніх акцентів —", rng.choice(["пари", "чергування великого й малого", "групи по три"]))
+    print("Нахил більшості стебел —", rng.choice(["за годинниковою стрілкою", "проти годинникової стрілки"]))
+    if args.guide:
+        from guide import guide
+        from sticker import URL
+        guide(args.url or URL, args.label, seed=seed).save(args.guide)
+
+
+if __name__ == "__main__":
+    main()
