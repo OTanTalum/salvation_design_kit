@@ -19,7 +19,6 @@ def guide(url=URL, label=None, color=None, seed=None, compact=False):
     foliage = color or "#478c82"
     secondary = color or "#82b6a0"
     berry = color or "#b3584d"
-    gold = color or "#db9a38"
 
     # Coordinates below are in a 1024-unit square. Reject a cue as a whole
     # if it cannot fit. Shrinking a cue never changes the final artwork.
@@ -105,16 +104,10 @@ def guide(url=URL, label=None, color=None, seed=None, compact=False):
     for x, y, a in [(213, 151, -34), (811, 151, 37), (148, 806, 55), (877, 808, -55)]:
         motif(x, y, a, 84, "spray")
 
-    # Only place small marks in the remaining gaps, outside the quiet zone.
-    for _ in range(4000 if compact else 2100):
-        x, y = rng.randrange(32, 992), rng.randrange(32, 992)
-        r = rng.randrange(5, 12) if compact else rng.randrange(4, 11)
-        if not all(fits(x+i*r, y+j*r) for i in (-1, 1) for j in (-1, 1)):
-            continue
-        p = r+9
-        patch = page.crop((2*(x-p), 2*(y-p), 2*(x+p), 2*(y+p)))
-        if patch.getcolors(1) and page.getpixel((2*x, 2*y)) == (255, 255, 255):
-            pen.ellipse((2*(x-r), 2*(y-r), 2*(x+r), 2*(y+r)), gold)
+    # Bring whole sprigs into the gaps near the code without scattering dots.
+    for x, y, a in [(371, 159, -18), (641, 159, 15), (153, 360, -70),
+                    (160, 537, 65), (863, 434, 82), (865, 620, -65)]:
+        motif(x, y, a, rng.randrange(60, 79), "spray")
     return page
 
 

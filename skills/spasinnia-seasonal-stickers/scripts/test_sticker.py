@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,7 +7,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from guide import guide
-from sticker import ASSETS, C, HANDLE, SIZE, URL, geometry, layout, render, verify
+from sticker import ASSETS, C, HANDLE, SIZE, URL, geometry, layout, palette, render, verify
+from waves import add_waves, curve, settings
 
 
 class StickerTest(unittest.TestCase):
@@ -130,3 +132,44 @@ class StickerTest(unittest.TestCase):
         Image.new("RGB", (600, 400), "white").save(self.art)
         with self.assertRaises(ValueError):
             render(self.art, self.out)
+
+    def test_palette_keeps_leaf_colours(self):
+        colors = palette(Image.new("RGB", (256, 256), "#8BAE21"))
+        for red, green, blue in colors:
+            self.assertGreater(green, red)
+            self.assertGreater(red, blue)
+
+    def test_waves_follow_the_kit(self):
+        geometry, colors = settings()
+        snapshot = json.loads((ASSETS / "waves.json").read_text(encoding="utf-8"))
+        self.assertEqual(snapshot, {"geometry": geometry, "colors": colors})
+        path = list(curve(geometry["points"]))
+        self.assertEqual(len(geometry["opacity"]), 3)
+        self.assertEqual(path[::400], list(map(tuple, geometry["points"][::3])))
+        page = Image.new("RGB", (512, 512), colors["deep_blue"])
+        add_waves(page)
+        data = np.asarray(page)
+        self.assertTrue(np.array_equal(data, data[:, ::-1]))
+        self.assertTrue(np.all(data[128:384, 128:384] == data[256, 256]))
+        self.assertTrue(np.any(data[256, :32] != data[256, 256]))
+
+    def test_themes(self):
+        for theme in ("waves", "spring", "christmas"):
+            for compact in (True, False):
+                with self.subTest(theme=theme, compact=compact):
+                    render(None, self.out, theme=theme, compact=compact)
+                    with Image.open(self.out) as image:
+                        info = image.info
+                        self.assertEqual(info["theme"], theme)
+                        self.assertGreater(float(info["logo_scale"]), 0)
+                        self.assertTrue(verify(image, URL, (SIZE, 512, 320, 256)))
+                        self.assertEqual(image.getpixel((0, 0))[3], 0)
+                        if not compact:
+                            self.assertEqual(int(info["clearance_px"]), 4*int(info["module_px"]))
+                        if theme == "spring":
+                            edge = C-int(info["qr_width"])//2
+                            step = int(info["module_px"])
+                            area = slice(edge+2*step, edge+5*step)
+                            r, g, b = np.asarray(image)[area, area, :3].mean(axis=(0, 1))
+                            self.assertGreater(r, g)
+                            self.assertGreater(r, b)

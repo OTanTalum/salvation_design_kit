@@ -44,11 +44,26 @@
 | Скіл | Для чого | Типові пресети |
 |---|---|---|
 | `spasinnia-seasonal-posters` | Розклад «Події тижня» й сезонні фони | `weekly_events` |
-| [`spasinnia-seasonal-stickers`](skills/spasinnia-seasonal-stickers/SKILL.md) | Круглі сезонні наліпки з QR у центрі | Окремий скрипт |
+| [`spasinnia-seasonal-stickers`](skills/spasinnia-seasonal-stickers/SKILL.md) | Круглі наліпки з QR, сезонні або з фірмовими хвилями | Окремий скрипт `sticker.py` |
 | `spasinnia-illustrated-invitations` | Святкові обкладинки та привітання | `harvest`, `christmas`, `floral_greeting` |
 | `spasinnia-worship-posters` | Богослужіння, біблійні свята, хрещення | `biblical_feast`, `baptism`, `independence` |
 | `spasinnia-community-outings` | Виїзди, ретрити, волонтерство | `outing`, `retreat`, `volunteer`, `fundraiser` |
 | `spasinnia-youtube-thumbnails` | Прев’ю й анонси трансляцій | `youtube` |
+
+## Стікери з QR
+
+Команди для вбудованих ілюстрацій запускай із каталогу скіла. Для нової ілюстрації та зміни адреси дивись [інструкцію](skills/spasinnia-seasonal-stickers/SKILL.md).
+
+```bash
+cd skills/spasinnia-seasonal-stickers
+python -m pip install -r requirements.txt
+python scripts/sticker.py --theme waves waves-print.png
+python scripts/sticker.py --theme waves --compact waves-digital.png
+python scripts/sticker.py --theme spring spring-print.png
+python scripts/sticker.py --theme christmas christmas-print.png
+```
+
+Для друку залишай чотири модулі чистого поля. Параметр `--compact` зменшує поле для екрана. Типова адреса QR — `https://www.instagram.com/salvation_church.rv/`.
 
 ## Цільові збори коштів
 

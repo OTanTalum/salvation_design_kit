@@ -1,4 +1,4 @@
 interface:
-  display_name: Сезонні стікери · Спасіння
-  short_description: Круглі церковні наліпки з перевіреним QR у центрі
-  default_prompt: Створи зі $spasinnia-seasonal-stickers осінню акварельну наліпку з QR для Instagram.
+  display_name: Стікери з QR · Спасіння
+  short_description: Сезонні наліпки й універсальний дизайн із фірмовими хвилями
+  default_prompt: Створи зі $spasinnia-seasonal-stickers універсальний стікер із фірмовими хвилями й QR для Instagram церкви. Підготуй цифрову й друковану версії.
