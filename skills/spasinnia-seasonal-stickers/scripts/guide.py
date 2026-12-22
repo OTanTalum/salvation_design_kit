@@ -9,11 +9,11 @@ from PIL import Image, ImageDraw
 from sticker import C, SIZE, URL, caption_box, geometry, resolve_label
 
 
-def guide(url=URL, label=None, color=None, seed=None):
+def guide(url=URL, label=None, color=None, seed=None, compact=False):
     """Sketch separate silhouettes with enough space for complete tips."""
     rng = random.Random(seed)
     page = Image.new("RGB", (SIZE, SIZE), "white")
-    _, _, margin = geometry(url)
+    _, _, margin = geometry(url, compact=compact)
     label = resolve_label(url, label)
     caption = caption_box(label, margin)[-1] if label else None
     foliage = color or "#478c82"
@@ -23,9 +23,10 @@ def guide(url=URL, label=None, color=None, seed=None):
 
     # Coordinates below are in a 1024-unit square. Reject a cue as a whole
     # if it cannot fit. Shrinking a cue never changes the final artwork.
+    outer = C - (84 if compact else 50)
     def fits(x, y):
         dx, dy = 2*x-C, 2*y-C
-        if math.hypot(dx, dy) > C-50 or max(abs(dx), abs(dy)) < margin+10:
+        if math.hypot(dx, dy) > outer or max(abs(dx), abs(dy)) < margin+10:
             return False
         if caption:
             l, t, r, b = caption
@@ -34,6 +35,14 @@ def guide(url=URL, label=None, color=None, seed=None):
         return True
 
     def motif(cx, cy, degrees, length, shape):
+        if compact:
+            # Use the inward ends of the broad regions, while keeping the
+            # diagonal positions free for small accents near the QR corners.
+            if abs(cx-512) > abs(cy-512):
+                cx += 21 if cx < 512 else -21
+            else:
+                cy += 22 if cy < 512 else -22
+            length *= 1.11
         angle = math.radians(degrees + rng.uniform(-6, 6))
         for k in range(18):
             scale = length * .95**k / 100
@@ -97,9 +106,9 @@ def guide(url=URL, label=None, color=None, seed=None):
         motif(x, y, a, 84, "spray")
 
     # Only place small marks in the remaining gaps, outside the quiet zone.
-    for _ in range(2100):
+    for _ in range(4000 if compact else 2100):
         x, y = rng.randrange(32, 992), rng.randrange(32, 992)
-        r = rng.randrange(4, 11)
+        r = rng.randrange(5, 12) if compact else rng.randrange(4, 11)
         if not all(fits(x+i*r, y+j*r) for i in (-1, 1) for j in (-1, 1)):
             continue
         p = r+9
@@ -114,5 +123,6 @@ if __name__ == "__main__":
     parser.add_argument("--url", default=URL)
     parser.add_argument("--label")
     parser.add_argument("--output", default="guide.png")
+    parser.add_argument("--compact", action="store_true")
     args = parser.parse_args()
-    guide(args.url, args.label, seed=secrets.randbits(64)).save(args.output)
+    guide(args.url, args.label, seed=secrets.randbits(64), compact=args.compact).save(args.output)

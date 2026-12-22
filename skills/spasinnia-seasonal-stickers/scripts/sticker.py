@@ -102,8 +102,8 @@ def painted_code(matrix, step, inks, rng):
     return wash(size, inks, rng), mask.resize((size, size), Image.Resampling.LANCZOS)
 
 
-def verify(image, url):
-    for size in (SIZE, 512):
+def verify(image, url, sizes=(SIZE, 512)):
+    for size in sizes:
         rgb = Image.new("RGB", image.size, "white")
         rgb.paste(image, mask=image.getchannel("A"))
         code = zxingcpp.read_barcode(np.asarray(rgb.resize((size, size)).convert("L")),
@@ -113,7 +113,12 @@ def verify(image, url):
     return True
 
 
-def geometry(url, version=6):
+def clearance(step, compact):
+    # A compact digital preview is opt-in. Print always uses four modules.
+    return min(4*step, round(.017*SIZE)) if compact else 4*step
+
+
+def geometry(url, version=6, compact=False):
     # Version 6 keeps even short URLs at 41 or more modules, so a four-module
     # quiet zone still fits under the corners of the circle.
     qr = qrcode.QRCode(version=version, error_correction=qrcode.constants.ERROR_CORRECT_H, border=0)
@@ -124,7 +129,7 @@ def geometry(url, version=6):
     step = min(round(SIZE * .54 / n), int(SIZE * .55 / n))
     if step < 10:
         raise ValueError("Використай коротше посилання")
-    return matrix, step, n*step//2 + 4*step
+    return matrix, step, n*step//2 + clearance(step, compact)
 
 
 def caption_box(label, margin, size=84):
@@ -152,12 +157,12 @@ def draw_caption(draw, label, layout, ink):
     draw.text(origin, label, ink, font, anchor="lt")
 
 
-def fit_matrix(field, label, matrix, target):
+def fit_matrix(field, label, matrix, target, compact=False):
     for step in range(target, 9, -1):
         width = len(matrix)*step//2*2
         if width < SIZE*.50:
             break
-        margin = width//2 + 4*step
+        margin = width//2 + clearance(step, compact)
         if field[C-margin:C+margin, C-margin:C+margin].min() < 204:
             continue
         if not label:
@@ -167,29 +172,47 @@ def fit_matrix(field, label, matrix, target):
             l, t, r, b = caption[-1]
             if max(C-l, r-C)**2 + (b-C)**2 > (C-32)**2:
                 continue
-            if field[t:b, l:r].min() >= 204:
+            if field[t-2:b+4, l-10:r+10].min() >= 204:
                 return matrix, step, caption
 
 
-def layout(field, url, label):
-    # Keep large modules if possible. A denser matrix can reclaim space
-    # without ever painting over the art or narrowing the four-module border.
-    matrix, step, _ = geometry(url)
-    primary = fit_matrix(field, label, matrix, step)
-    if primary and len(matrix)*primary[1] >= SIZE*.52:
-        return primary
-    if len(matrix) < 49:
-        dense, step, _ = geometry(url, version=8)
-        alternate = fit_matrix(field, label, dense, step)
-        if alternate and (not primary or len(dense)*alternate[1] > len(matrix)*primary[1]):
-            return alternate
-    if primary:
-        return primary
+def artwork_gaps(field, half):
+    """Median distance to a painted pixel along each edge, excluding the label."""
+    start, end = C-half, C+half
+    strips = (field[start-1::-1, start:end].T,
+              field[start:end, start-1::-1], field[start:end, end:])
+    gaps = []
+    for band in strips:
+        painted = band < 190
+        distance = np.where(painted.any(axis=1), painted.argmax(axis=1), start)
+        gaps.append(float(np.median(distance)) / SIZE)
+    return gaps
+
+
+def layout(field, url, label, compact=False):
+    # Prefer large modules. Only use a denser matrix when it frees room for
+    # intact motifs without reducing the selected mode's clearance.
+    best = None
+    last_n = 0
+    for version in (6, 8, 11):
+        matrix, target, _ = geometry(url, version, compact)
+        if len(matrix) == last_n:
+            continue
+        last_n = len(matrix)
+        candidate = fit_matrix(field, label, matrix, target, compact)
+        if candidate is None:
+            continue
+        if best is None or last_n*candidate[1] > len(best[0])*best[1]:
+            best = candidate
+        if last_n*candidate[1] >= SIZE*.52:
+            break
+    if best:
+        return best
     raise ValueError("QR або підпис перетинає малюнок. Відсунь мотиви від центру "
                      "під час нової генерації або скороти довгий підпис.")
 
 
-def render(source, output, url=URL, label=None, inks=None):
+def render(source, output, url=URL, label=None, inks=None, compact=False):
     label = resolve_label(url, label)
     if not url.strip():
         raise ValueError("Вкажи адресу для QR")
@@ -208,9 +231,11 @@ def render(source, output, url=URL, label=None, inks=None):
     base = Image.new("RGB", (SIZE, SIZE), "white")
     base.paste(paper.resize((side, side), Image.Resampling.LANCZOS), ((SIZE-side)//2,)*2)
 
-    matrix, step, caption = layout(np.asarray(base).min(axis=2), url, label)
+    field = np.asarray(base).min(axis=2)
+    matrix, step, caption = layout(field, url, label, compact)
     width = len(matrix)*step//2*2
     half = width//2
+    gaps = artwork_gaps(field, half)
     inks = palette(base, inks)
     draw = ImageDraw.Draw(base)
     if caption:
@@ -220,6 +245,9 @@ def render(source, output, url=URL, label=None, inks=None):
     ImageDraw.Draw(mask).ellipse((0, 0, SIZE-1, SIZE-1), fill=255)
     base.putalpha(mask)
     paint, stencil = painted_code(matrix, step, inks, rng)
+    checks = (SIZE, 512, 320, 256) if compact else (SIZE, 512)
+    gap = clearance(step, compact)
+    mode = "compact" if compact else "print"
     for scale in (.28, .25, .21, 0):
         result = base.copy()
         draw = ImageDraw.Draw(result)
@@ -232,16 +260,26 @@ def render(source, output, url=URL, label=None, inks=None):
             mark.thumbnail((int(radius*1.43), int(radius*1.43)))
             result.paste(inks[0], (C-mark.width//2, C-mark.height//2,
                                    C-mark.width//2+mark.width, C-mark.height//2+mark.height), mark)
-        if verify(result, url):
+        if verify(result, url, checks):
             meta = PngImagePlugin.PngInfo()
             meta.add_text("seed", str(seed))
             meta.add_text("qr_width", str(width))
             meta.add_text("module_px", str(step))
+            meta.add_text("clearance_px", str(gap))
+            meta.add_text("layout", mode)
+            for side_name, distance in zip(("top", "left", "right"), gaps):
+                meta.add_text("gap_" + side_name, f"{distance:.2%}")
             meta.add_text("caption_width", str(caption[-1][2]-caption[-1][0] if caption else 0))
             meta.add_text("logo_scale", str(scale))
             result.save(output, "PNG", pnginfo=meta, dpi=(300, 300))
             print(f"seed={seed} QR={width/SIZE:.1%} logo={scale} "
-                  f"disc={width*scale/SIZE:.1%} quiet={4*step}px url={url}")
+                  f"disc={width*scale/SIZE:.1%} mode={mode} quiet={gap}px url={url}")
+            print("Медіанні відступи від матриці до декору — "
+                  f"зверху {gaps[0]:.1%}, ліворуч {gaps[1]:.1%}, праворуч {gaps[2]:.1%}")
+            if compact and max(gaps) > .07:
+                print("Перевір великі проміжки на прев’ю та наблизь мотиви на відповідному боці.")
+            if compact:
+                print("Цифрова версія зі зменшеним полем. Для друку запусти без --compact.")
             return
     raise ValueError("QR не зчитується. Зміни фон або скороти URL.")
 
@@ -253,5 +291,6 @@ if __name__ == "__main__":
     parser.add_argument("--url", default=URL)
     parser.add_argument("--label")
     parser.add_argument("--inks", nargs=3, metavar=("DARK", "MID", "ACCENT"))
+    parser.add_argument("--compact", action="store_true", help="Щільніше розташування для екрана")
     args = parser.parse_args()
-    render(args.art, args.output, args.url, args.label, args.inks)
+    render(args.art, args.output, args.url, args.label, args.inks, args.compact)

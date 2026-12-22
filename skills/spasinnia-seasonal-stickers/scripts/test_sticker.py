@@ -72,6 +72,37 @@ class StickerTest(unittest.TestCase):
             ring[margin-half:margin+half, margin-half:margin+half] = False
             self.assertGreaterEqual(roi[ring].min(), 204)
 
+    def test_compact_and_print_spacing(self):
+        art = ASSETS / "winter-compact.webp"
+        for compact in (True, False):
+            render(art, self.out, compact=compact)
+            with Image.open(self.out) as result:
+                self.assertTrue(verify(result, URL, (SIZE, 512, 320, 256)))
+                info = result.info
+                half = int(info["qr_width"])//2
+                gap = int(info["clearance_px"])
+                margin = half + gap
+                field = np.asarray(result)[:, :, :3].min(axis=2)
+                area = field[C-margin:C+margin, C-margin:C+margin].copy()
+                area[gap:-gap, gap:-gap] = 255
+                self.assertGreaterEqual(area.min(), 204)
+                if compact:
+                    self.assertEqual(info["layout"], "compact")
+                    self.assertAlmostEqual(2*half/SIZE, .54, delta=.005)
+                    self.assertLess(gap, .02*SIZE)
+                    for edge in ("top", "left", "right"):
+                        self.assertLess(float(info["gap_"+edge].rstrip("%")), 7)
+                else:
+                    self.assertEqual(info["layout"], "print")
+                    self.assertEqual(gap, 4*int(info["module_px"]))
+
+    def test_compact_guide(self):
+        field = np.asarray(guide(seed=15, compact=True)).min(axis=2)
+        _, _, margin = geometry(URL, compact=True)
+        self.assertEqual(field[C-margin:C+margin, C-margin:C+margin].min(), 255)
+        matrix, step, _ = layout(field, URL, HANDLE, compact=True)
+        self.assertAlmostEqual(len(matrix)*step/SIZE, .54, delta=.005)
+
     def test_clearance(self):
         for point in ((C, C), (C, C+490), (C, C+660)):
             frame = guide(seed=7)
