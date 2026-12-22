@@ -38,7 +38,7 @@ def palette(art):
     # Keep one family of pigments. Prefer fir over olive for mixed foliage.
     hues = [colorsys.rgb_to_hsv(*(np.array(c)/255))[0] for c in inks]
     h = hues[0]
-    if any(.37 < v < .57 for v in hues) and any(.18 < v < .37 for v in hues):
+    if sum(len(bins.get(i, [])) for i in (4, 5, 6)) > .08 * len(colors):
         h = .45
     if .18 < h < .48:
         h = min(.52, max([h] + [v for v in hues if .38 < v < .57]))
@@ -120,8 +120,8 @@ def geometry(url):
     return matrix, step, margin
 
 
-def caption_box(label, margin):
-    font = ImageFont.truetype(str(ASSETS / "Montserrat-Bold.ttf"), 76)
+def caption_box(label, margin, size=76):
+    font = ImageFont.truetype(str(ASSETS / "Montserrat-Bold.ttf"), size)
     y = C + margin + 44
     width = int(font.getlength(label)) // 2 + 26
     social = label == "@salvation_church.rv"
@@ -137,20 +137,41 @@ def render(source, output, url=URL, label="@salvation_church.rv"):
     art = Image.open(source).convert("RGBA")
     if art.width != art.height:
         raise ValueError("Потрібна одна квадратна ілюстрація")
-    art = art.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
-    base = Image.new("RGB", art.size, "white")
-    base.paste(art, mask=art.getchannel("A"))
+    # Fit the complete illustration uniformly within the circular trim.
+    paper = Image.new("RGB", art.size, "white")
+    paper.paste(art, mask=art.getchannel("A"))
+    sample = np.asarray(paper.resize((SIZE, SIZE))).min(axis=2)
+    ys, xs = np.where(sample < 204)
+    radius = np.hypot(xs-C, ys-C).max(initial=1)
+    side = 2 * int(C * min(1, (C-32)/radius))
+    base = Image.new("RGB", (SIZE, SIZE), "white")
+    base.paste(paper.resize((side, side), Image.Resampling.LANCZOS), ((SIZE-side)//2,)*2)
 
-    matrix, step, margin = geometry(url)
-    half = margin - 4*step
+    matrix, target, _ = geometry(url)
+    field = np.asarray(base).min(axis=2)
+    for step in range(target, 9, -1):
+        half = (len(matrix)*step + 1)//2
+        margin = half + 4*step
+        if half < SIZE*.20:
+            break
+        if field[C-margin:C+margin, C-margin:C+margin].min() < 204:
+            continue
+        if not label:
+            break
+        for size in (76, 72, 68, 64):
+            font, y, width, social, box = caption_box(label, margin, size)
+            if np.asarray(base.crop(box)).min() >= 204:
+                break
+        else:
+            continue
+        break
+    else:
+        raise ValueError("Залиш більше місця для QR і підпису")
+    if half < SIZE*.20:
+        raise ValueError("Згенеруй рамку повторно з більшим вільним центром")
     inks = palette(base)
     draw = ImageDraw.Draw(base)
-    if np.asarray(base.crop((C-margin, C-margin, C+margin, C+margin))).min() < 204:
-        raise ValueError("Згенеруй цілісну рамку повторно з вільним центром за шаблоном")
     if label:
-        font, y, width, social, box = caption_box(label, margin)
-        if np.asarray(base.crop(box)).min() < 204:
-            raise ValueError("Залиш більше місця під підпис у цілісній рамці")
         if social:
             left = C-width-30
             draw.rounded_rectangle((left, y-33, left+66, y+33), 18, outline=inks[0], width=7)
@@ -180,6 +201,7 @@ def render(source, output, url=URL, label="@salvation_church.rv"):
         if verify(result, url):
             meta = PngImagePlugin.PngInfo()
             meta.add_text("seed", str(seed))
+            meta.add_text("qr_width", str(step*len(matrix)))
             meta.add_text("logo_scale", str(scale))
             result.save(output, "PNG", pnginfo=meta, dpi=(300, 300))
             print(f"seed={seed} logo={scale} styled=True url={url}")

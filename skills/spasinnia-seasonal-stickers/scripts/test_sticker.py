@@ -16,7 +16,9 @@ class StickerTest(unittest.TestCase):
             seeds, designs = set(), set()
             for color, url in [("#a13515", URL), ("#a13515", URL),
                                ("#3087ad", "https://example.org/")]:
-                guide(url, color=color).save(art)
+                frame = guide(url, color=color)
+                ImageDraw.Draw(frame).rectangle((370, 370, 1678, 1780), fill="white")
+                frame.save(art)
                 render(art, out, url, "@salvation_church.rv" if url == URL else "")
                 with Image.open(out) as image:
                     self.assertEqual(image.size, (SIZE, SIZE))
@@ -41,13 +43,21 @@ class StickerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             art = Path(folder) / "art.png"
             out = Path(folder) / "out.png"
-            for point in ((C, C), (C, C+680)):
+            for point in ((C, C), (C, C+490)):
                 frame = guide()
                 ImageDraw.Draw(frame).ellipse((*point, point[0]+12, point[1]+12), fill="red")
                 frame.save(art)
                 with self.assertRaises(ValueError):
                     render(art, out)
                 self.assertFalse(out.exists())
+            frame = guide()
+            draw = ImageDraw.Draw(frame)
+            draw.ellipse((C-20, C+660, C+20, C+700), fill="red")
+            frame.save(art)
+            render(art, out)
+            with Image.open(out) as result:
+                self.assertLess(int(result.info["qr_width"]), 1066)
+                self.assertTrue(verify(result, URL))
             Image.new("RGB", (600, 400), "white").save(art)
             with self.assertRaises(ValueError):
                 render(art, out)
