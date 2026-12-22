@@ -44,6 +44,7 @@
 | Скіл | Для чого | Типові пресети |
 |---|---|---|
 | `spasinnia-seasonal-posters` | Розклад «Події тижня» й сезонні фони | `weekly_events` |
+| [`spasinnia-seasonal-stickers`](skills/spasinnia-seasonal-stickers/SKILL.md) | Круглі сезонні наліпки з QR у центрі | Окремий скрипт |
 | `spasinnia-illustrated-invitations` | Святкові обкладинки та привітання | `harvest`, `christmas`, `floral_greeting` |
 | `spasinnia-worship-posters` | Богослужіння, біблійні свята, хрещення | `biblical_feast`, `baptism`, `independence` |
 | `spasinnia-community-outings` | Виїзди, ретрити, волонтерство | `outing`, `retreat`, `volunteer`, `fundraiser` |

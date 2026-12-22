@@ -1,0 +1,4 @@
+Pillow>=10.1
+qrcode>=8
+zxing-cpp>=2.3
+numpy>=1.24
