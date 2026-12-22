@@ -14,6 +14,7 @@
 | `assets/logo/` | 6 PNG: вертикальний, знак, горизонтальний × чорний / кремовий (білий) |
 | `assets/fonts/` | Montserrat (5 накреслень, з ExtraBold), Cormorant Garamond (антиква: Medium, Bold, Medium Italic), Oswald SemiBold (вузький), Marck Script (рукописний), Merriweather (запасна антиква) + ліцензії OFL. Усі з кирилицею |
 | `assets/overlays/` | Хвилі + рамка, прозорі PNG і SVG: 4 формати × 3 кольори (для Canva / Figma) |
+| [Стікери з QR](skills/spasinnia-seasonal-stickers/SKILL.md) | Круглі сезонні наліпки й універсальний варіант із фірмовими хвилями. Окремі PNG для екрана та друку |
 | `assets/refs/` | 29 старих постерів — лише орієнтир композиції / кольору |
 | `examples/` | Тестові результати `compose.py` на суцільних і тестових фонах (без згенерованого фону) |
 
